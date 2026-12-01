@@ -55,7 +55,7 @@
 			<plugin>
 				<groupId>de.cimt.talendcomp</groupId>
 				<artifactId>cimt-talendcomp-maven-plugin</artifactId>
-				<version>3.1</version>
+				<version>5.0</version>
 				<configuration>
 					<useTalendLibrariesMavenLocation>false</useTalendLibrariesMavenLocation>
 					<studioUserComponentFolder>${custom_component_folder}</studioUserComponentFolder>
