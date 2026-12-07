@@ -1,0 +1,31 @@
+# PostgreSQL test database "monitor" for the tJobInstance components
+# start: docker compose -f docker/docker-compose.yml up -d --wait
+# stop:  docker compose -f docker/docker-compose.yml down
+# reset: docker compose -f docker/docker-compose.yml down -v && docker compose -f docker/docker-compose.yml up -d --wait
+#
+# On the first start the schema dwh_manage is created with src/main/resources/create_table_pgsql.sql.
+# Host port 5433 avoids a conflict with other PostgreSQL containers on 5432.
+name: talendcomp_tjobinstance
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: talendcomp_tJobInstance
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: monitor
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./init/01_create_schema.sql:/docker-entrypoint-initdb.d/01_create_schema.sql:ro
+      - ../src/main/resources/create_table_pgsql.sql:/docker-entrypoint-initdb.d/02_create_table_pgsql.sql:ro
+      - tjobinstance-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d monitor"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  tjobinstance-pgdata:

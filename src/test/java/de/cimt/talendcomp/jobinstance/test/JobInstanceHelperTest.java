@@ -1,235 +1,460 @@
 package de.cimt.talendcomp.jobinstance.test;
 
+import static de.cimt.talendcomp.jobinstance.test.MonitorDb.SCHEMA;
+import static de.cimt.talendcomp.jobinstance.test.MonitorDb.minutesAgo;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
-import java.text.SimpleDateFormat;
+import java.sql.Statement;
+import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
-import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.After;
+import org.junit.AfterClass;
+import org.junit.Before;
 import org.junit.Test;
 
+import de.cimt.talendcomp.jobinstance.manage.JobInfo;
 import de.cimt.talendcomp.jobinstance.manage.JobInstanceHelper;
 
+/**
+ * Integration tests against the PostgreSQL database "monitor".
+ * They reproduce what the generated code of tJobInstanceStart and tJobInstanceEnd does.
+ */
 public class JobInstanceHelperTest {
-	
-	private Map<String, Object> globalMap = new HashMap<>();
-	SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
-	
-	public void createConnection() throws Exception {
-		Class.forName("org.postgresql.Driver");
-		Connection conn = DriverManager.getConnection("jdbc:postgresql://debiandb.local:5432/postgres", "postgres", "postgres");
-		globalMap.put("connection", conn);
+
+	private static final String IDENTITY_TABLE = "junit_status_identity";
+	private Connection admin; // for setup, verification and cleanup
+	private final List<String> jobNames = new ArrayList<>();
+	private final List<Connection> connections = new ArrayList<>();
+
+	@Before
+	public void setUp() {
+		admin = MonitorDb.connect();
 	}
-	
+
 	@After
 	public void tearDown() throws Exception {
-		Connection conn = (Connection) globalMap.get("connection");
-		if (conn != null && conn.isClosed() == false) {
-			conn.close();
+		for (Connection c : connections) {
+			if (c.isClosed() == false) {
+				c.close();
+			}
+		}
+		if (admin != null) {
+			MonitorDb.deleteJobs(admin, jobNames);
+			admin.close();
 		}
 	}
-	
-	@Test  
-	public void testCleanupContext() {
-		String test = "test_2_98765";
-		String expected = "test_2";
-		String actual = JobInstanceHelper.getCleanedContext(test);
-		assertTrue("contextStr cleanup failed", expected.equals(actual));
+
+	@AfterClass
+	public static void dropIdentityTable() throws Exception {
+		try (Connection c = MonitorDb.connect(); Statement st = c.createStatement()) {
+			st.execute("drop table if exists " + SCHEMA + "." + IDENTITY_TABLE);
+		}
+	}
+
+	private String jobName(String testName) {
+		String name = MonitorDb.uniqueJobName(testName);
+		jobNames.add(name);
+		return name;
+	}
+
+	private Connection newConnection() {
+		Connection c = MonitorDb.connect();
+		connections.add(c);
+		return c;
+	}
+
+	private JobInstanceHelper newHelper(String jobName) throws Exception {
+		return MonitorDb.newHelper(newConnection(), jobName);
+	}
+
+	// ---------------------------------------------------------------- tJobInstanceStart: createEntry
+
+	@Test
+	public void testCreateEntryWithSequence() throws Exception {
+		String jobName = jobName("create_seq");
+		JobInstanceHelper helper = newHelper(jobName);
+		long startedAt = System.currentTimeMillis() - 1000;
+		helper.setJobStartedAt(startedAt);
+		helper.setJobWorkItem("item_1", true);
+		helper.setExtJobId(" ext_1 ");
+		helper.setJobInfo("project/job-0.1:Default");
+		helper.setProject("PROJECT");
+		helper.setJobDisplayName("Display Name");
+		helper.setProcessInstanceName("process 1");
+		long id = helper.createEntry();
+		assertTrue("job_instance_id must be > 0", id > 0);
+		assertEquals(id, helper.getJobInstanceId());
+
+		Map<String, Object> row = MonitorDb.readStatus(admin, id);
+		assertNotNull("No row for job_instance_id=" + id, row);
+		assertEquals(jobName, row.get("job_name"));
+		assertEquals(helper.getJobGuid(), row.get("job_guid"));
+		assertEquals("item_1", row.get("work_item"));
+		assertEquals("ext_1", row.get("job_ext_id"));
+		assertEquals("project/job-0.1:Default", row.get("job_info"));
+		assertEquals("PROJECT", row.get("job_project"));
+		assertEquals("Display Name", row.get("job_display_name"));
+		assertEquals("process 1", row.get("process_instance_name"));
+		assertEquals(MonitorDb.currentHostName(), row.get("host_name"));
+		assertEquals(MonitorDb.currentPid(), row.get("host_pid"));
+		assertEquals(System.getProperty("user.name"), row.get("host_user"));
+		assertEquals(startedAt, ((Timestamp) row.get("job_started_at")).getTime());
+		assertNull("A started job must not have an end date", row.get("job_ended_at"));
+		assertNull(row.get("return_code"));
+		assertEquals(0L, row.get("process_instance_id"));
 	}
 
 	@Test
-	public void testCreateAndUpdateEntry() throws Exception {
-		// create entry
-		String guid = String.valueOf(System.currentTimeMillis());
-		String jobName = "JobInstanceHelperTest";
-		String expectedWorkItem = "workitem_" + guid;
-		String expectedExtJobItem = "extid_" + guid;
-		Date expectedTimeRangeEnd = new Date();
-		String resultItem = "resultItem_" + guid;
-		String schema = "dwh_manage";
-		long expectedJobInstanceId = 0;
-		{
-			createConnection();
-			System.out.println("Run 1: Instantiate Helper...");
-			JobInstanceHelper helper = new JobInstanceHelper();
-			helper.setConnection((Connection) globalMap.get("connection"));
-			helper.setUseGeneratedKeys(true);
-			helper.setAutoIncrementColumn(false);
-//			helper.setSequenceExpression("nextval('" + schema + ".seq_job_instance_id')");
-			helper.setJobName(jobName);
-			helper.setJobGuid(guid);
-			helper.setJobStartedAt(System.currentTimeMillis());
-			helper.setSchemaName(schema);
-			helper.setJobWorkItem(expectedWorkItem, true);
-			helper.setExtJobId(expectedExtJobItem);
-			System.out.println("Create entry...");
-			helper.createEntry();
-			expectedJobInstanceId = helper.getJobInstanceId();
-			// check if we get a valid job_instance_id
-			assertTrue("JobInstanceId is not greater 0", expectedJobInstanceId > 0l);
-			
-			System.out.println("Run 1: Update entry...");
-			// update entry
-			helper.setTimeRangeEnd(expectedTimeRangeEnd);
-			helper.setJobResult(resultItem);
-			helper.setReturnCode(1);
-			helper.updateEntry();
-			helper.closeConnection();
+	public void testCreateEntryWithGeneratedJID() throws Exception {
+		String jobName = jobName("create_jid");
+		JobInstanceHelper helper = newHelper(jobName);
+		helper.setUseGeneratedKeys(true);
+		helper.setHostIndex(5);
+		long id = helper.createEntry();
+		assertTrue(id > 0);
+		assertNotNull("No row for generated id " + id, MonitorDb.readStatus(admin, id));
+		assertEquals("host index is part of the JID", 5, (id >> 8) & 0xFF);
+	}
+
+	@Test
+	public void testCreateEntryWithAutoIncrementColumn() throws Exception {
+		try (Statement st = admin.createStatement()) {
+			st.execute("create table if not exists " + SCHEMA + "." + IDENTITY_TABLE + " (like " + SCHEMA + ".job_instance_status including all)");
+			st.execute("alter table " + SCHEMA + "." + IDENTITY_TABLE + " alter column job_instance_id drop identity if exists");
+			st.execute("alter table " + SCHEMA + "." + IDENTITY_TABLE + " alter column job_instance_id add generated by default as identity");
 		}
-		{
-			guid = String.valueOf(System.currentTimeMillis() + "x");
-			createConnection();
-			System.out.println("Run 2: Instantiate Helper...");
-			JobInstanceHelper tJobInstanceStart_1 = new JobInstanceHelper();
-			tJobInstanceStart_1.setConnection((Connection) globalMap.get("connection"));
-			tJobInstanceStart_1.setAutoIncrementColumn(false);
-			tJobInstanceStart_1.setSequenceExpression("nextval('dwh_manage.seq_job_instance_id')");
-			tJobInstanceStart_1.setJobName(jobName);
-			tJobInstanceStart_1.setJobStartedAt(System.currentTimeMillis());
-			tJobInstanceStart_1.setJobGuid(guid);
-			tJobInstanceStart_1.setSchemaName(schema);
-			tJobInstanceStart_1.setJobWorkItem(expectedWorkItem, true);
-			tJobInstanceStart_1.setExtJobId(expectedExtJobItem);
-			System.out.println("Create entry...");
-			tJobInstanceStart_1.createEntry();
-			long jobInstanceId = tJobInstanceStart_1.getJobInstanceId();
-			// check if we get a valid job_instance_id
-			assertTrue("JobInstanceId is not greater 0", jobInstanceId > 0);
-			boolean tJobInstanceStart_1_PrevJobExists = tJobInstanceStart_1
-					.retrievePreviousInstanceData(true, // onlySuccessful
-							true, // onlyOutputData
-							false, // only with input data
-							false,
-							false); // forWorkItem
-			globalMap.put("tJobInstanceStart_1_PREV_JOB_EXISTS",
-					tJobInstanceStart_1_PrevJobExists);
-			if (tJobInstanceStart_1_PrevJobExists) {
-				globalMap.put(
-						"tJobInstanceStart_1_PREV_JOB_INSTANCE_ID",
-						tJobInstanceStart_1.getPrevJobInstanceId());
-				globalMap.put(
-						"tJobInstanceStart_1_PREV_JOB_START_DATE",
-						tJobInstanceStart_1.getPrevJobStartDate());
-				globalMap.put(
-						"tJobInstanceStart_1_PREV_JOB_STOP_DATE",
-						tJobInstanceStart_1.getPrevJobStopDate());
-				globalMap.put(
-						"tJobInstanceStart_1_PREV_JOB_TALEND_PID",
-						tJobInstanceStart_1.getPrevJobGuid());
-				globalMap.put(
-						"tJobInstanceStart_1_PREV_JOB_HOST_PID",
-						tJobInstanceStart_1.getPrevHostPid());
-				globalMap.put(
-						"tJobInstanceStart_1_PREV_JOB_HOST_NAME",
-						tJobInstanceStart_1.getPrevHostName());
-				globalMap
-						.put("tJobInstanceStart_1_PREV_TIME_RANGE_START",
-								tJobInstanceStart_1
-										.getPrevTimeRangeStart());
-				java.util.Date prevTimeRangeEnd = tJobInstanceStart_1
-						.getPrevTimeRangeEnd();
-				assertEquals(expectedTimeRangeEnd, prevTimeRangeEnd);
-				if (prevTimeRangeEnd == null) {
-					prevTimeRangeEnd = sdf.parse("1970-01-01");
-				}
-				globalMap.put(
-						"tJobInstanceStart_1_PREV_TIME_RANGE_END",
-						prevTimeRangeEnd);
-				globalMap
-						.put("tJobInstanceStart_1_PREV_VALUE_RANGE_START",
-								tJobInstanceStart_1
-										.getPrevValueRangeStart());
-				String prevValueRangeEnd = tJobInstanceStart_1
-						.getPrevValueRangeEnd();
-				if (prevValueRangeEnd == null) {
-					prevValueRangeEnd = "0";
-				}
-				globalMap.put(
-						"tJobInstanceStart_1_PREV_VALUE_RANGE_END",
-						prevValueRangeEnd);
-				globalMap.put(
-						"tJobInstanceStart_1_PREV_JOB_RETURN_CODE",
-						tJobInstanceStart_1.getPrevReturnCode());
-				globalMap.put("tJobInstanceStart_1_PREV_WORK_ITEM",
-						tJobInstanceStart_1.getPrevWorkItem());
-				String prevJobResult = tJobInstanceStart_1
-						.getPrevJobResult();
-				if (prevJobResult == null) {
-					prevJobResult = "0";
-				}
-				globalMap.put(
-						"tJobInstanceStart_1_PREV_RESULT_ITEM",
-						prevJobResult);
-				globalMap.put(
-						"tJobInstanceStart_1_PREV_COUNT_INPUT",
-						tJobInstanceStart_1.getPrevInput());
-				globalMap.put(
-						"tJobInstanceStart_1_PREV_COUNT_OUTPUT",
-						tJobInstanceStart_1.getPrevOutput());
-				globalMap.put(
-						"tJobInstanceStart_1_PREV_COUNT_UPDATED",
-						tJobInstanceStart_1.getPrevUpdated());
-				globalMap.put(
-						"tJobInstanceStart_1_PREV_COUNT_REJECTED",
-						tJobInstanceStart_1.getPrevRejects());
-				globalMap.put(
-						"tJobInstanceStart_1_PREV_COUNT_DELETED",
-						tJobInstanceStart_1.getPrevDeleted());
-			} else {
-				globalMap.put(
-						"tJobInstanceStart_1_PREV_JOB_INSTANCE_ID",
-						0l);
-				globalMap.put(
-						"tJobInstanceStart_1_PREV_JOB_START_DATE",sdf.parse("1970-01-01"));
-				globalMap
-						.remove("tJobInstanceStart_1_PREV_JOB_STOP_DATE");
-				globalMap
-						.remove("tJobInstanceStart_1_PREV_JOB_TALEND_PID");
-				globalMap
-						.remove("tJobInstanceStart_1_PREV_JOB_HOST_PID");
-				globalMap
-						.remove("tJobInstanceStart_1_PREV_JOB_HOST_NAME");
-				globalMap
-						.remove("tJobInstanceStart_1_PREV_TIME_RANGE_START");
-				globalMap.put(
-						"tJobInstanceStart_1_PREV_TIME_RANGE_END",sdf.parse("1970-01-01"));
-				globalMap
-						.remove("tJobInstanceStart_1_PREV_VALUE_RANGE_START");
-				globalMap.put(
-						"tJobInstanceStart_1_PREV_VALUE_RANGE_END",
-						"0");
-				globalMap
-						.remove("tJobInstanceStart_1_PREV_JOB_RETURN_CODE");
-				globalMap
-						.remove("tJobInstanceStart_1_PREV_WORK_ITEM");
-				globalMap
-						.put("tJobInstanceStart_1_PREV_RESULT_ITEM",
-								"0");
-				globalMap
-						.remove("tJobInstanceStart_1_PREV_COUNT_INPUT");
-				globalMap
-						.remove("tJobInstanceStart_1_PREV_COUNT_OUTPUT");
-				globalMap
-						.remove("tJobInstanceStart_1_PREV_COUNT_UPDATED");
-				globalMap
-						.remove("tJobInstanceStart_1_PREV_COUNT_REJECTED");
-				globalMap
-						.remove("tJobInstanceStart_1_PREV_COUNT_DELETED");
-			}
-			
-			System.out.println("Run 2: Update entry...");
-			// update entry
-			tJobInstanceStart_1.setTimeRangeEnd(expectedTimeRangeEnd);
-			tJobInstanceStart_1.setJobResult(resultItem);
-			tJobInstanceStart_1.setReturnCode(1);
-			tJobInstanceStart_1.updateEntry();
-			tJobInstanceStart_1.closeConnection();
+		JobInstanceHelper helper = newHelper(jobName("create_identity"));
+		helper.setTableName(IDENTITY_TABLE);
+		helper.setAutoIncrementColumn(true);
+		long id1 = helper.createEntry();
+		JobInstanceHelper helper2 = newHelper(helper.getJobName());
+		helper2.setTableName(IDENTITY_TABLE);
+		helper2.setAutoIncrementColumn(true);
+		long id2 = helper2.createEntry();
+		assertTrue(id1 > 0);
+		assertTrue("ids must increase", id2 > id1);
+	}
+
+	@Test
+	public void testCreateEntryWithoutGuidFails() throws Exception {
+		JobInstanceHelper helper = newHelper(jobName("no_guid"));
+		helper.setJobGuid(null);
+		try {
+			helper.createEntry();
+			fail("createEntry without job guid must fail");
+		} catch (IllegalStateException e) {
+			assertTrue(e.getMessage().contains("guid"));
 		}
 	}
-	
+
+	@Test
+	public void testChildJobGetsProcessInstanceIdOfRootJob() throws Exception {
+		String rootName = jobName("root");
+		JobInstanceHelper root = newHelper(rootName);
+		long rootId = root.createEntry();
+
+		JobInstanceHelper child = newHelper(jobName("child"));
+		child.setRootJobGuid(root.getJobGuid());
+		child.setParentJobGuid(root.getJobGuid());
+		long childId = child.createEntry();
+		assertEquals(rootId, child.getProcessInstanceId());
+		assertEquals(rootId, MonitorDb.readStatus(admin, childId).get("process_instance_id"));
+
+		// the root guid is unknown (root job without tJobInstanceStart): fall back to the parent
+		JobInstanceHelper grandChild = newHelper(jobName("grandchild"));
+		grandChild.setRootJobGuid("unknown_root_guid");
+		grandChild.setParentJobGuid(root.getJobGuid());
+		grandChild.createEntry();
+		assertEquals(rootId, grandChild.getProcessInstanceId());
+	}
+
+	// ---------------------------------------------------------------- connection handling
+
+	@Test
+	public void testSetConnectionSwitchesOnAutoCommit() throws Exception {
+		Connection c = newConnection();
+		c.setAutoCommit(false);
+		new JobInstanceHelper().setConnection(c);
+		assertTrue(c.getAutoCommit());
+	}
+
+	@Test(expected = Exception.class)
+	public void testSetConnectionRejectsReadOnly() throws Exception {
+		Connection c = newConnection();
+		c.setReadOnly(true);
+		new JobInstanceHelper().setConnection(c);
+	}
+
+	@Test(expected = Exception.class)
+	public void testSetConnectionRejectsClosed() throws Exception {
+		Connection c = newConnection();
+		c.close();
+		new JobInstanceHelper().setConnection(c);
+	}
+
+	// ---------------------------------------------------------------- tJobInstanceEnd: updateEntry
+
+	@Test
+	public void testUpdateEntryWritesStatisticsAndCounters() throws Exception {
+		JobInstanceHelper helper = newHelper(jobName("update"));
+		long id = helper.createEntry();
+		helper.addCountInput(100, "source");
+		helper.addCountInput(20, null); // only the total
+		helper.addCountOutput(80, "target");
+		helper.addCountUpdate(5, "target");
+		helper.addCountReject(3, "rejects");
+		helper.addCountDelete(2, "deleted");
+		Date rangeStart = new Date(System.currentTimeMillis() - 3_600_000L);
+		Date rangeEnd = new Date(System.currentTimeMillis() - 60_000L);
+		helper.checkTimeRange(rangeEnd);
+		helper.checkTimeRange(rangeStart);
+		helper.checkValueRange(42L);
+		helper.checkValueRange(7L);
+		helper.checkValueRange(19L);
+		helper.setJobResult("result_1");
+		helper.setReturnCode(0);
+		helper.setReturnMessage("  all fine  ");
+		helper.setEndConnection(newConnection());
+		helper.updateEntry();
+
+		Map<String, Object> row = MonitorDb.readStatus(admin, id);
+		assertNotNull("job_ended_at must be set", row.get("job_ended_at"));
+		assertEquals(120, row.get("count_input"));
+		assertEquals(80, row.get("count_output"));
+		assertEquals(5, row.get("count_updated"));
+		assertEquals(3, row.get("count_rejected"));
+		assertEquals(2, row.get("count_deleted"));
+		assertEquals(0, row.get("return_code"));
+		assertEquals("all fine", row.get("return_message"));
+		assertEquals("result_1", row.get("job_result"));
+		assertEquals(rangeStart.getTime(), ((Timestamp) row.get("time_range_start")).getTime());
+		assertEquals(rangeEnd.getTime(), ((Timestamp) row.get("time_range_end")).getTime());
+		assertEquals("7", row.get("value_range_start"));
+		assertEquals("42", row.get("value_range_end"));
+
+		assertEquals(Arrays.asList(
+				"delete:deleted=2",
+				"input:source=100",
+				"output:target=80",
+				"reject:rejects=3",
+				"update:target=5"), MonitorDb.readCounters(admin, id));
+	}
+
+	@Test
+	public void testUpdateEntryLimitsReturnMessage() throws Exception {
+		JobInstanceHelper helper = newHelper(jobName("long_message"));
+		long id = helper.createEntry();
+		helper.setMaxMessageLength(20);
+		helper.setReturnCode(1);
+		helper.setReturnMessage("BEGIN-0123456789-0123456789-0123456789-END");
+		helper.updateEntry();
+		String message = (String) MonitorDb.readStatus(admin, id).get("return_message");
+		assertTrue("too long: " + message, message.length() <= 20);
+		assertTrue(message, message.startsWith("BEGIN") && message.contains("...") && message.endsWith("END"));
+	}
+
+	@Test
+	public void testUpdateEntryWithoutRowFails() throws Exception {
+		JobInstanceHelper helper = newHelper(jobName("no_row"));
+		try {
+			helper.updateEntry(); // createEntry not called, job_instance_id = 0
+			fail("update without existing row must fail");
+		} catch (java.sql.SQLException e) {
+			assertTrue(e.getMessage().contains("No dataset updated"));
+		}
+	}
+
+	@Test
+	public void testCloseConnectionClosesStartAndEndConnection() throws Exception {
+		JobInstanceHelper helper = newHelper(jobName("close"));
+		Connection end = newConnection();
+		helper.setEndConnection(end);
+		helper.closeConnection();
+		assertTrue(helper.getConnection().isClosed());
+		assertTrue(end.isClosed());
+	}
+
+	// ---------------------------------------------------------------- previous instance (delta loads)
+
+	@Test
+	public void testRetrievePreviousInstanceDataFilters() throws Exception {
+		String jobName = jobName("prev");
+		Timestamp ended = minutesAgo(10);
+		long successWithOutput = MonitorDb.insertStatus(admin, jobName, "w1", "host", 1, minutesAgo(50), ended, 0, 10);
+		long successNoOutput = MonitorDb.insertStatus(admin, jobName, "w2", "host", 1, minutesAgo(40), ended, 0, 0);
+		long failed = MonitorDb.insertStatus(admin, jobName, "w1", "host", 1, minutesAgo(30), ended, 1, 5);
+
+		JobInstanceHelper helper = newHelper(jobName);
+		helper.setJobWorkItem("w2", true);
+		helper.createEntry();
+
+		// retrievePreviousInstanceData(successful, withOutput, withInput, forWorkItem, sameRoot)
+		assertTrue(helper.retrievePreviousInstanceData(true, true, false, false, false));
+		assertEquals(successWithOutput, helper.getPrevJobInstanceId());
+		assertFalse(helper.isInitialRun());
+
+		helper.retrievePreviousInstanceData(true, false, false, false, false);
+		assertEquals(successNoOutput, helper.getPrevJobInstanceId());
+
+		helper.retrievePreviousInstanceData(false, false, false, false, false);
+		assertEquals(failed, helper.getPrevJobInstanceId());
+
+		helper.retrievePreviousInstanceData(false, false, false, true, false);
+		assertEquals("same work item w2", successNoOutput, helper.getPrevJobInstanceId());
+
+		helper.setOkResultCodes("0, 1");
+		helper.retrievePreviousInstanceData(true, true, false, false, false);
+		assertEquals("return code 1 counts as ok", failed, helper.getPrevJobInstanceId());
+	}
+
+	@Test
+	public void testRetrievePreviousInstanceDataInitialRun() throws Exception {
+		JobInstanceHelper helper = newHelper(jobName("initial"));
+		helper.createEntry();
+		assertFalse(helper.retrievePreviousInstanceData(true, true, false, false, false));
+		assertTrue(helper.isInitialRun());
+		try {
+			helper.getPrevJobInstanceId();
+			fail("no previous instance retrieved");
+		} catch (IllegalStateException e) {
+			// expected
+		}
+	}
+
+	@Test
+	public void testRoundTripPreviousRunValues() throws Exception {
+		String jobName = jobName("roundtrip");
+		Date timeRangeEnd = new Date(System.currentTimeMillis() - 120_000L);
+		long firstId;
+		{
+			JobInstanceHelper run1 = newHelper(jobName);
+			run1.setJobWorkItem("item", true);
+			firstId = run1.createEntry();
+			run1.setTimeRangeEnd(timeRangeEnd);
+			run1.setValueRangeEnd(4711);
+			run1.addCountInput(12, null);
+			run1.addCountOutput(5, null);
+			run1.setJobResult("result_run1");
+			run1.setReturnCode(0);
+			run1.updateEntry();
+			run1.closeConnection();
+		}
+		JobInstanceHelper run2 = newHelper(jobName);
+		run2.createEntry();
+		assertTrue(run2.retrievePreviousInstanceData(true, true, false, false, false));
+		assertEquals(firstId, run2.getPrevJobInstanceId());
+		assertEquals(timeRangeEnd.getTime(), run2.getPrevTimeRangeEnd().getTime());
+		assertEquals("4711", run2.getPrevValueRangeEnd());
+		assertEquals("item", run2.getPrevWorkItem());
+		assertEquals("result_run1", run2.getPrevJobResult());
+		assertEquals(12, run2.getPrevInput());
+		assertEquals(5, run2.getPrevOutput());
+		assertEquals(0, run2.getPrevReturnCode());
+		assertEquals(MonitorDb.currentPid(), run2.getPrevHostPid());
+		assertEquals(MonitorDb.currentHostName(), run2.getPrevHostName());
+		assertNotNull(run2.getPrevJobStopDate());
+	}
+
+	@Test
+	public void testJobInstanceIdListAfterPreviousJob() throws Exception {
+		String jobA = jobName("list_a");
+		String jobB = jobName("list_b");
+		String jobC = jobName("list_c");
+		Timestamp ended = minutesAgo(1);
+		long beforePrev = MonitorDb.insertStatus(admin, jobB, null, "host", 1, minutesAgo(60), ended, 0, 1);
+		MonitorDb.insertStatus(admin, jobA, null, "host", 1, minutesAgo(50), ended, 0, 1);
+		long b1 = MonitorDb.insertStatus(admin, jobB, null, "host", 1, minutesAgo(40), ended, 0, 1);
+		MonitorDb.insertStatus(admin, jobC, null, "host", 1, minutesAgo(30), ended, 1, 1); // failed
+		MonitorDb.insertStatus(admin, jobB, null, "host", 1, minutesAgo(20), ended, 0, 0); // no output
+		long c2 = MonitorDb.insertStatus(admin, jobC, null, "host", 1, minutesAgo(10), ended, 0, 3);
+
+		JobInstanceHelper helper = newHelper(jobA);
+		helper.createEntry();
+		helper.retrievePreviousInstanceData(true, true, false, false, false);
+		assertEquals(b1 + "," + c2, helper.getJobInstanceIdListAfterPreviousJob(true, true, false, jobB, jobC));
+		assertFalse("older than the previous run of job A",
+				helper.getJobInstanceIdListAfterPreviousJob(false, false, false, jobB).contains(String.valueOf(beforePrev)));
+		assertEquals("nothing found", "0", helper.getJobInstanceIdListAfterPreviousJob(true, true, true, jobB, jobC));
+	}
+
+	// ---------------------------------------------------------------- singleton check
+
+	@Test
+	public void testJobInstanceAlreadyRunning() throws Exception {
+		String jobName = jobName("running");
+		MonitorDb.insertStatus(admin, jobName, "w1", "host", 1, minutesAgo(20), minutesAgo(10), 0, 0);
+		JobInstanceHelper helper = newHelper(jobName);
+		helper.setJobWorkItem("w2", true);
+		assertNull("finished instances do not count", helper.getJobInstanceAlreadyRunning(false));
+
+		long running = MonitorDb.insertStatus(admin, jobName, "w1", "host", 1, minutesAgo(5), null, null, 0);
+		JobInfo info = helper.getJobInstanceAlreadyRunning(false);
+		assertNotNull(info);
+		assertEquals(running, info.getJobInstanceId());
+		assertNull("other work item", helper.getJobInstanceAlreadyRunning(true));
+	}
+
+	// ---------------------------------------------------------------- cleanup of old entries
+
+	@Test
+	public void testCleanupByWorkItem() throws Exception {
+		String jobName = jobName("cleanup_wi");
+		Timestamp ended = minutesAgo(5);
+		long oldSuccess = MonitorDb.insertStatus(admin, jobName, "w1", "host", 1, minutesAgo(30), ended, 0, 1);
+		long oldFailed = MonitorDb.insertStatus(admin, jobName, "w1", "host", 1, minutesAgo(25), ended, 1, 1);
+		long oldRunning = MonitorDb.insertStatus(admin, jobName, "w1", "host", 1, minutesAgo(20), null, 0, 1);
+		long otherItem = MonitorDb.insertStatus(admin, jobName, "w2", "host", 1, minutesAgo(15), ended, 0, 1);
+
+		JobInstanceHelper helper = newHelper(jobName);
+		helper.setJobWorkItem("w1", true);
+		long current = helper.createEntry();
+		helper.setReturnCode(0);
+		helper.updateEntry();
+		assertEquals(1, helper.cleanupByWorkItem());
+		assertNull(MonitorDb.readStatus(admin, oldSuccess));
+		assertNotNull("failed instances are kept", MonitorDb.readStatus(admin, oldFailed));
+		assertNotNull("running instances are kept", MonitorDb.readStatus(admin, oldRunning));
+		assertNotNull("other work items are kept", MonitorDb.readStatus(admin, otherItem));
+		assertNotNull("current instance is kept", MonitorDb.readStatus(admin, current));
+	}
+
+	@Test
+	public void testCleanupByWorkItemSkippedForFailedJob() throws Exception {
+		String jobName = jobName("cleanup_failed");
+		long oldSuccess = MonitorDb.insertStatus(admin, jobName, "w1", "host", 1, minutesAgo(30), minutesAgo(5), 0, 1);
+		JobInstanceHelper helper = newHelper(jobName);
+		helper.setJobWorkItem("w1", true);
+		helper.createEntry();
+		helper.setReturnCode(1);
+		helper.updateEntry();
+		assertEquals(0, helper.cleanupByWorkItem());
+		assertNotNull(MonitorDb.readStatus(admin, oldSuccess));
+	}
+
+	@Test
+	public void testCleanupByTimerangeWithWorkItem() throws Exception {
+		String jobName = jobName("cleanup_time");
+		long old = MonitorDb.insertStatus(admin, jobName, "w1", "host", 1, minutesAgo(5 * 60), minutesAgo(4 * 60), 0, 1);
+		long young = MonitorDb.insertStatus(admin, jobName, "w1", "host", 1, minutesAgo(60), minutesAgo(50), 0, 1);
+		JobInstanceHelper helper = newHelper(jobName);
+		helper.setJobWorkItem("w1", true);
+		helper.createEntry();
+		helper.setReturnCode(0);
+		helper.updateEntry();
+		assertEquals(1, helper.cleanupByTimerange(2));
+		assertNull(MonitorDb.readStatus(admin, old));
+		assertNotNull(MonitorDb.readStatus(admin, young));
+	}
+
 }
