@@ -2,8 +2,9 @@ package de.cimt.talendcomp.jobinstance.manage;
 
 /**
  * 64:    The top bit is always set to 0 to retain a positive integer
- * 63-13: The last 51 bits of the Unix Time in ms
- * 12-1:  Sequence within the millisecond with random offset in the range of 0-1000
+ * 63-17: The last 47 bits of the time in ms since 2000-01-01
+ * 16-9:  Host index (0-255)
+ * 8-1:   Sequence within the millisecond, starting with a random offset in the range of 0-99
  * 
  * @author jan.lolling@gmail.com
  *
@@ -37,7 +38,7 @@ public class JID {
 	}
 	
 	public long getTimePart(long jobInstanceId) {
-		return jobInstanceId >> 12;
+		return (jobInstanceId >> 16) & mask47;
 	}
 	
 	private long retrieveTimeInMillis() {

@@ -341,7 +341,7 @@ public class JobInstanceHelper {
 	}
 	
 	public int cleanupByTimerange(int hoursToKeep) throws SQLException {
-		if (currentJobInfo.getWorkItem() != null && currentJobInfo.getReturnCode() == 0) {
+		if (currentJobInfo.getReturnCode() == 0) {
 			StringBuilder sb = new StringBuilder();
 			sb.append("delete from ");
 			sb.append(getTable(true));
@@ -707,7 +707,7 @@ public class JobInstanceHelper {
 		ji.setValueRangeEnd(rs.getString(JOB_VALUE_RANGE_END));
 		ji.setProcessInstanceId(rs.getLong(PROCESS_INSTANCE_ID));
 		ji.setDisplayName(rs.getString(JOB_DISPLAY_NAME));
-		ji.setProcessInstanceId(rs.getLong(PROCESS_INSTANCE_ID));		
+		ji.setProcessInstanceName(rs.getString(PROCESS_INSTANCE_NAME));
 		ji.setJobResult(rs.getString(JOB_RESULT_ITEM));
 		ji.setCountInput(rs.getInt(JOB_INPUT));
 		ji.setCountOutput(rs.getInt(JOB_OUTPUT));
@@ -1009,7 +1009,7 @@ public class JobInstanceHelper {
 	public void subCountDelete(Number c, String name) {
 		currentJobInfo.subCountDelete(c);
 		if (isNotEmpty(name)) {
-			ch.addToCounter(name, c, "delete");
+			ch.subToCounter(name, c, "delete");
 		}
 	}
 
@@ -1610,6 +1610,8 @@ public class JobInstanceHelper {
 			updateInstanceLastStart.append("=" + returnCodeForDeadInstances + ",");
 			updateInstanceLastStart.append(JOB_RETURN_MESSAGE);
 			updateInstanceLastStart.append("='Process died' where ");
+			updateInstanceLastStart.append(JOB_HOST_NAME);
+			updateInstanceLastStart.append(" = ? and "); // the system start concerns only this host
 			updateInstanceLastStart.append(JOB_ENDED_AT);
 			updateInstanceLastStart.append(" is null and ");
 			updateInstanceLastStart.append(JOB_STARTED_AT);
@@ -1619,8 +1621,10 @@ public class JobInstanceHelper {
 				debug(sql);
 				PreparedStatement ps = startConnection.prepareStatement(sql);
 				ps.setTimestamp(1, new java.sql.Timestamp(lastSystemStart.getTime()));
-				ps.setTimestamp(2, new java.sql.Timestamp(lastSystemStart.getTime()));
+				ps.setString(2, hostName);
+				ps.setTimestamp(3, new java.sql.Timestamp(lastSystemStart.getTime()));
 				countBrokenInstances = ps.executeUpdate();
+				ps.close();
 			}
 		}
 		final List<JobInfo> runningProcessInstancesList = new ArrayList<JobInfo>();
@@ -1793,14 +1797,19 @@ public class JobInstanceHelper {
 			memoryMonitor = new Thread() {
 				@Override
 				public void run() {
-					measureMemoryUsage();
-					try {
-						Thread.sleep(1000);
-					} catch (InterruptedException e) {
-						return;
+					while (isInterrupted() == false) {
+						measureMemoryUsage();
+						try {
+							Thread.sleep(1000);
+						} catch (InterruptedException e) {
+							return;
+						}
 					}
 				}
 			};
+			// stopMemoryMonitoring() is not called by the components, the thread must not prevent the JVM from exiting
+			memoryMonitor.setDaemon(true);
+			memoryMonitor.setName("JobInstanceHelper-memory-monitor");
 			memoryMonitor.start();
 		}
 	}

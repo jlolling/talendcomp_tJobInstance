@@ -153,6 +153,16 @@ public class JobInstanceLiveCheckTest {
 		assertNull(MonitorDb.readStatus(admin, afterReboot).get("job_ended_at"));
 	}
 
+	@Test
+	public void testLastSystemStartOnlyAffectsOwnHost() throws Exception {
+		String jobName = jobName("live_reboot_other_host");
+		long otherHost = MonitorDb.insertStatus(admin, jobName, null, "junit-other-host", DEAD_PID, minutesAgo(60), null, null, 0);
+		JobInstanceHelper check = newLiveCheck();
+		check.setLastSystemStart(new Date(System.currentTimeMillis() - 30 * 60_000L));
+		check.cleanupBrokenJobInstances();
+		assertNull("instance of another host must stay open", MonitorDb.readStatus(admin, otherHost).get("job_ended_at"));
+	}
+
 	@Test(expected = IllegalArgumentException.class)
 	public void testLastSystemStartInTheFutureIsRejected() throws Exception {
 		newLiveCheck().setLastSystemStart(new Date(System.currentTimeMillis() + 60_000L));

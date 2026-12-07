@@ -123,6 +123,11 @@ public class JobInstanceCounterHelper {
 			sb.append(") values (?,?,?,?)");
 			boolean hasValues = false;
 			try {
+				// updateEntry can be called more than once: replace the counters written before
+				PreparedStatement psDelete = connection.prepareStatement("delete from " + getTable() + " where " + JobInstanceHelper.JOB_INSTANCE_ID + " = ?");
+				psDelete.setLong(1, jobInstanceId);
+				psDelete.executeUpdate();
+				psDelete.close();
 				PreparedStatement ps = connection.prepareStatement(sb.toString());
 				for (Map.Entry<String, Integer> entry : counters.entrySet()) {
 					Integer value = entry.getValue();

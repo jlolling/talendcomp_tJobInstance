@@ -14,6 +14,7 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -455,6 +456,58 @@ public class JobInstanceHelperTest {
 		assertEquals(1, helper.cleanupByTimerange(2));
 		assertNull(MonitorDb.readStatus(admin, old));
 		assertNotNull(MonitorDb.readStatus(admin, young));
+	}
+
+	@Test
+	public void testCleanupByTimerangeWithoutWorkItem() throws Exception {
+		String jobName = jobName("cleanup_time_no_wi");
+		long old = MonitorDb.insertStatus(admin, jobName, null, "host", 1, minutesAgo(5 * 60), minutesAgo(4 * 60), 0, 1);
+		JobInstanceHelper helper = newHelper(jobName);
+		helper.createEntry();
+		helper.setReturnCode(0);
+		helper.updateEntry();
+		assertEquals(1, helper.cleanupByTimerange(2));
+		assertNull("old instance must be deleted", MonitorDb.readStatus(admin, old));
+	}
+
+	// ---------------------------------------------------------------- formerly known bugs
+
+	@Test
+	public void testSubCountDeleteDecreasesNamedCounter() throws Exception {
+		JobInstanceHelper helper = newHelper(jobName("sub_delete"));
+		long id = helper.createEntry();
+		helper.addCountDelete(10, "deleted");
+		helper.subCountDelete(3, "deleted");
+		helper.updateEntry();
+		assertEquals("total in JOB_INSTANCE_STATUS", 7, MonitorDb.readStatus(admin, id).get("count_deleted"));
+		assertEquals(Collections.singletonList("delete:deleted=7"), MonitorDb.readCounters(admin, id));
+	}
+
+	@Test
+	public void testPrevProcessInstanceName() throws Exception {
+		String jobName = jobName("prev_process_name");
+		JobInstanceHelper run1 = newHelper(jobName);
+		run1.setProcessInstanceName("process_A");
+		run1.createEntry();
+		run1.setReturnCode(0);
+		run1.updateEntry();
+		JobInstanceHelper run2 = newHelper(jobName);
+		run2.createEntry();
+		assertTrue(run2.retrievePreviousInstanceData(true, false, false, false, false));
+		assertEquals("process_A", run2.getPrevProcessInstanceName());
+	}
+
+	@Test
+	public void testUpdateEntryTwiceReplacesCounters() throws Exception {
+		JobInstanceHelper helper = newHelper(jobName("counters_twice"));
+		long id = helper.createEntry();
+		helper.addCountInput(5, "source");
+		helper.updateEntry();
+		helper.updateEntry();
+		assertEquals(Collections.singletonList("input:source=5"), MonitorDb.readCounters(admin, id));
+		helper.addCountInput(2, "source");
+		helper.updateEntry();
+		assertEquals("counters of the last update", Collections.singletonList("input:source=7"), MonitorDb.readCounters(admin, id));
 	}
 
 }

@@ -5,8 +5,10 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -198,6 +200,38 @@ public class JobInstanceHelperUnitTest {
 		assertTrue(ji.isRootJob());
 		ji.setRootJobGuid("g0");
 		assertFalse(ji.isRootJob());
+	}
+
+	@Test
+	public void testResetCounterResetsAllCounters() {
+		JobInfo ji = new JobInfo();
+		ji.addCountInput(1);
+		ji.addCountOutput(2);
+		ji.addCountReject(3);
+		ji.addCountUpdate(4);
+		ji.addCountDelete(5);
+		ji.resetCounter();
+		assertEquals(Arrays.asList(0, 0, 0, 0, 0), Arrays.asList(ji.getCountInput(), ji.getCountOutput(),
+				ji.getCountReject(), ji.getCountUpdate(), ji.getCountDelete()));
+	}
+
+	@Test
+	public void testMemoryMonitorKeepsRunning() throws Exception {
+		JobInstanceHelper.startMemoryMonitoring();
+		try {
+			Thread.sleep(1500);
+			Field f = JobInstanceHelper.class.getDeclaredField("memoryMonitor");
+			f.setAccessible(true);
+			Thread monitor = (Thread) f.get(null);
+			assertTrue("memory monitor thread must still run", monitor != null && monitor.isAlive());
+			assertTrue("must not prevent the JVM from exiting", monitor.isDaemon());
+			assertTrue(JobInstanceHelper.getMaxUsedMemory() > 0);
+			JobInstanceHelper.stopMemoryMonitoring();
+			monitor.join(2000);
+			assertFalse("stopped", monitor.isAlive());
+		} finally {
+			JobInstanceHelper.stopMemoryMonitoring();
+		}
 	}
 
 	@Test(expected = IllegalArgumentException.class)

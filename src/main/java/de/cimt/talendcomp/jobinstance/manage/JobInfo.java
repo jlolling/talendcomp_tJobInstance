@@ -561,6 +561,8 @@ public class JobInfo {
     	countOutput = 0;
     	countInput = 0;
     	countReject = 0;
+    	countUpdate = 0;
+    	countDelete = 0;
     	returnCode = 0;
     	returnMessage = null;
     }
