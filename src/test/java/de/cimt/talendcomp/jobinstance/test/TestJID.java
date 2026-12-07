@@ -1,5 +1,6 @@
 package de.cimt.talendcomp.jobinstance.test;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
@@ -65,6 +66,15 @@ public class TestJID {
 		assertTrue(true);
 	}
 	
+	@Test
+	public void testTimePart() throws Exception {
+		JID jid = new JID();
+		jid.setHostIndex((byte) 7);
+		long id = jid.createJID();
+		assertEquals(jid.getCurrentMillisecond() - 946681200000L, jid.getTimePart(id)); // TIME_OFFSET 2000-01-01
+		assertEquals(7, (id >> 8) & 0xFF);
+	}
+
 	private void runDummyProcess(byte hostIndex) throws Exception {
 		System.out.println("Thread: " + Thread.currentThread().getName() + " START");
 		JID jid = new JID();
