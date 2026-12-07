@@ -23,7 +23,8 @@ import de.cimt.talendcomp.jobinstance.manage.JobInstanceHelper;
  *
  * Connection settings come from the system properties or environment variables
  * monitor.url / MONITOR_URL, monitor.user / MONITOR_USER, monitor.password / MONITOR_PASSWORD.
- * Default: jdbc:postgresql://localhost:5432/monitor with postgres/postgres.
+ * Default: jdbc:postgresql://localhost:5433/monitor with postgres/postgres, the container
+ * talendcomp_tJobInstance of docker/docker-compose.yml (start: docker compose -f docker/docker-compose.yml up -d --wait).
  *
  * If the database cannot be reached, the tests are skipped (JUnit assumption) instead of failing.
  */
@@ -42,7 +43,7 @@ public class MonitorDb {
 	}
 
 	public static String url() {
-		return setting("monitor.url", "MONITOR_URL", "jdbc:postgresql://localhost:5432/monitor");
+		return setting("monitor.url", "MONITOR_URL", "jdbc:postgresql://localhost:5433/monitor");
 	}
 
 	/**
