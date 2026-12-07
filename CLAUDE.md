@@ -12,6 +12,14 @@ mvn clean install                      # test, assemble component(s), copy them 
 mvn test -Dtest=SomeTest#someMethod   # single test class or method
 ```
 
+The database tests need the PostgreSQL container `talendcomp_tJobInstance` (database `monitor` on `localhost:5433`, postgres/postgres, schema `dwh_manage` from `src/main/resources/create_table_pgsql.sql`):
+
+```bash
+docker compose -f docker/docker-compose.yml up -d --wait
+```
+
+Without the database these tests are skipped. Other settings: `-Dmonitor.url/user/password` or `MONITOR_URL/USER/PASSWORD`. All test data uses job names `junit_*` and is removed by the tests.
+
 Java 8; `cimt-talendcomp-maven-plugin` 5.0: the components are assembled in the phase `install`, `mvn package` only builds the jar. `custom_component_folder` is defined in `~/.m2/settings.xml`.
 
 ## Structure
