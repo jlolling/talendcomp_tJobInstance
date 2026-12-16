@@ -20,7 +20,7 @@ docker compose -f docker/docker-compose.yml up -d --wait
 
 Without the database these tests are skipped. Other settings: `-Dmonitor.url/user/password` or `MONITOR_URL/USER/PASSWORD`. All test data uses job names `junit_*` and is removed by the tests.
 
-Java 8; `cimt-talendcomp-maven-plugin` 5.0: the components are assembled in the phase `install`, `mvn package` only builds the jar. `custom_component_folder` is defined in `~/.m2/settings.xml`.
+Java 17 (`release` in the compiler plugin; needs Talend 8 or Talaxie); `cimt-talendcomp-maven-plugin` 5.0: the components are assembled in the phase `install`, `mvn package` only builds the jar. `custom_component_folder` is defined in `~/.m2/settings.xml`.
 
 ## Structure
 
