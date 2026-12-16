@@ -33,8 +33,6 @@
     String timeRangeEnd = ElementParameterParser.getValue(node, "__TIME_RANGE_END__");
     String valueRangeStart = ElementParameterParser.getValue(node, "__VALUE_RANGE_START__");
     String valueRangeEnd = ElementParameterParser.getValue(node, "__VALUE_RANGE_END__");
-    boolean saveContextAtEnd = "true".equals(ElementParameterParser.getValue(node, "__SAVE_CONTEXT_AT_END__"));
-	 boolean doNotSavePasswords = "true".equals(ElementParameterParser.getValue(node, "__DO_NOT_SAVE_PASSWORDS__"));
 %>
 	de.cimt.talendcomp.jobinstance.manage.JobInstanceHelper <%=cid%> = (de.cimt.talendcomp.jobinstance.manage.JobInstanceHelper) globalMap.get("<%=startComp%>");
 	if (<%=cid%> != null) {
