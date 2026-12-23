@@ -5,6 +5,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -13,6 +14,7 @@ import org.junit.Test;
 
 import de.jlo.talendcomp.javajet.JetComponent;
 import de.jlo.talendcomp.javajet.JetTemplateException;
+import de.jlo.talendcomp.javajet.mock.FakeNode;
 
 /**
  * Translates and compiles all javajet templates (mock-talend-javajet) and generates
@@ -50,6 +52,20 @@ public class TestTemplates {
 			}
 		}
 		assertTrue(String.join("\n", errors), errors.isEmpty());
+	}
+
+	@Test
+	public void testEndReturnsUpdateCounter() throws Exception {
+		JetComponent component = components.get("tJobInstanceEnd");
+		FakeNode node = component.createNode("tJobInstanceEnd_1");
+		node.setParam("JOB_START_COMP", "tJobInstanceStart_1");
+		Map<String, String> row = new LinkedHashMap<>();
+		row.put("UPDATE_COUNTER", "((Integer) globalMap.get(\"tDBOutput_1_NB_LINE_UPDATED\"))");
+		row.put("ADD", "true");
+		row.put("COUNTER_NAME", "");
+		node.addTableRow("UPDATES", row);
+		String code = component.generate(JetComponent.BEGIN, node);
+		assertTrue(code, code.contains("globalMap.put(\"tJobInstanceEnd_1_UPDATE_COUNTER\", tJobInstanceEnd_1.getCountUpdate());"));
 	}
 
 }
