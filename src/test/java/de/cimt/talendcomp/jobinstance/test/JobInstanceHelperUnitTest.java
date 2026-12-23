@@ -255,4 +255,21 @@ public class JobInstanceHelperUnitTest {
 		assertEquals(0, h.getNbLine("scan_2"));
 	}
 
+	@Test
+	public void testCountersAreSeparated() {
+		JobInstanceHelper h = new JobInstanceHelper();
+		h.addCountInput(10, null);
+		h.addCountOutput(20, null);
+		h.addCountUpdate(5, null);
+		h.addCountUpdate(3, null);
+		h.subCountUpdate(1, null);
+		h.addCountReject(2, null);
+		h.addCountDelete(4, null);
+		assertEquals(10, h.getCountInput());
+		assertEquals(20, h.getCountOutput());
+		assertEquals(7, h.getCountUpdate());
+		assertEquals(2, h.getCountRejected());
+		assertEquals(4, h.getCountDeleted());
+	}
+
 }

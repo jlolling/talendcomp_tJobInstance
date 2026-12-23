@@ -969,6 +969,10 @@ public class JobInstanceHelper {
 		}
 	}
 
+	public int getCountUpdate() {
+		return currentJobInfo.getCountUpdate();
+	}
+
 	public void addCountUpdate(Number out, String name) {
 		currentJobInfo.addCountUpdate(out);
 		if (isNotEmpty(name)) {
