@@ -1,6 +1,7 @@
 package de.cimt.talendcomp.jobinstance;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.file.Paths;
@@ -13,6 +14,7 @@ import org.junit.Test;
 
 import de.jlo.talendcomp.javajet.JetComponent;
 import de.jlo.talendcomp.javajet.JetTemplateException;
+import de.jlo.talendcomp.javajet.mock.FakeNode;
 
 /**
  * Translates and compiles all javajet templates (mock-talend-javajet) and generates
@@ -50,6 +52,26 @@ public class TestTemplates {
 			}
 		}
 		assertTrue(String.join("\n", errors), errors.isEmpty());
+	}
+
+	@Test
+	public void testStartSetsHostIndexForGeneratedJID() throws Exception {
+		JetComponent component = components.get("tJobInstanceStart");
+		FakeNode node = component.createNode("tJobInstanceStart_1");
+		node.setParam("USE_GENERATED_JID", true);
+		node.setParam("HOST_INDEX", "5");
+		String code = component.generate(JetComponent.BEGIN, node);
+		assertTrue(code, code.contains("tJobInstanceStart_1.setHostIndex(5);"));
+	}
+
+	@Test
+	public void testStartIgnoresHiddenHostIndex() throws Exception {
+		JetComponent component = components.get("tJobInstanceStart");
+		FakeNode node = component.createNode("tJobInstanceStart_1");
+		node.setParam("USE_GENERATED_JID", false);
+		node.setParam("HOST_INDEX", "5");
+		String code = component.generate(JetComponent.BEGIN, node);
+		assertFalse(code, code.contains("setHostIndex"));
 	}
 
 }

@@ -77,6 +77,7 @@
     boolean sysoutJobInstanceId = "true".equals(ElementParameterParser.getValue(node, "__SYSOUT_JOB_INSTANCE_ID__"));
     String sysoutJobInstanceIdExpression = ElementParameterParser.getValue(node, "__SYSOUT_JOB_INSTANCE_ID_EXPRESSION__");
     boolean useGeneratedJID = "true".equals(ElementParameterParser.getValue(node, "__USE_GENERATED_JID__"));
+    String hostIndex = ElementParameterParser.getValue(node, "__HOST_INDEX__");
     boolean activateJMX = "true".equals(ElementParameterParser.getValue(node, "__ACTIVATE_JMX__"));
 %>
 <%  if (setUTCTimeZone) { %>
@@ -121,6 +122,9 @@
 <%	if (useGeneratedJID) { %>
 	<%=cid%>.setUseGeneratedKeys(true);
 	<%=cid%>.setAutoIncrementColumn(false);
+<%		if (hostIndex != null && hostIndex.trim().isEmpty() == false) { %>
+	<%=cid%>.setHostIndex(<%=hostIndex%>);
+<%		} %>
 <%	} else { %>
 	<%=cid%>.setAutoIncrementColumn(<%=isSerialPk%>);
 <%		if ("false".equals(isSerialPk)) { %>
