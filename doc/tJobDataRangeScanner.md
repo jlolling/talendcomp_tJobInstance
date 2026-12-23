@@ -7,14 +7,14 @@ Scans a data flow for the minimum and maximum of selected columns and stores the
 
 ## How it works
 
-- Palette: **Management**. The component sits inside a flow (one input, at most one output).
+- Palette: **Management**. The component sits inside a flow (one input, at most one output) and passes every row on unchanged. The output has the same schema as the input; Talend Studio assigns the incoming row to the output (the component propagates its schema, `DATA_AUTO_PROPAGATE`). The flow can also end at the scanner.
 - For every row it compares the configured columns with the current range of the job run that tJobInstanceStart has created:
   - **Time range:** the smallest date becomes `TIME_RANGE_START`, the largest `TIME_RANGE_END`.
   - **Value range:** the smallest value becomes `VALUE_RANGE_START`, the largest `VALUE_RANGE_END`. Numbers (`Integer`, `Long`, `Short`, `Byte`, `Double`, `Float`, `BigDecimal`) are compared numerically, `String` lexicographically, `Character` by its code. The result is stored as text.
   - `null` values are ignored.
 - The range starts with the values given in tJobInstanceStart (if any) and grows over all rows, also over several iterations of the subjob.
 - [tJobInstanceEnd](tJobInstanceEnd.md) writes the range into `JOB_INSTANCE_STATUS` (`TIME_RANGE_START`, `TIME_RANGE_END`, `VALUE_RANGE_START`, `VALUE_RANGE_END`), unless its own range settings override it. The next run reads the values as `PREV_TIME_RANGE_*` and `PREV_VALUE_RANGE_*` from tJobInstanceStart.
-- If tJobInstanceStart has not created an entry, the component does not scan.
+- If tJobInstanceStart has not created an entry, the component does not scan, but the rows are still passed on.
 
 ## Basic settings
 
