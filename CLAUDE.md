@@ -28,4 +28,5 @@ Java 17 (`release` in the compiler plugin; needs Talend 8 or Talaxie); `cimt-tal
 - `src/main/components/<Name>/`: `<Name>_java.xml` (descriptor), `*.javajet` (code-generation templates), `<Name>_messages.properties` (labels, `LONG_NAME` required) and the icon. A parameter change usually touches all three plus the library.
 - Components: tJobInstanceStart, tJobInstanceEnd, tJobInstanceLiveCheck, tJobDataRangeScanner. Each has its own plugin `<execution>` in `pom.xml`.
   Only tJobInstanceStart, tJobInstanceLiveCheck bundle the jars; the others set `noJars` and need a jar-bundling component in the same job.
+  tJobDataRangeScanner passes its rows on without code in its template: with `DATA_AUTO_PROPAGATE="true"` in the HEADER, Studio itself adds `out = in;` after the MAIN part (`component_part_footer.javajet` of `org.talend.designer.codegen`). mock-talend-javajet does not generate this part.
 - Generated at `install`, do not hand-edit: the `<IMPORTS>` block, HEADER `VERSION`/`RELEASE_DATE` and the `RELEASE_LABEL_*` label in the advanced settings of `_java.xml` (not kept in the sources), and jars in the component folders. Bump the version in `pom.xml`.
