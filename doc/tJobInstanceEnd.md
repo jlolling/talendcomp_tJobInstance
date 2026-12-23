@@ -2,7 +2,7 @@
 
 Completes the entry that [tJobInstanceStart](tJobInstanceStart.md) has written into `JOB_INSTANCE_STATUS`: end time, return code, error messages, counters, job result and the processed time and value range.
 
-> **Applies to:** component version 8.14 (`pom.xml`), code state December 2026.
+> **Applies to:** component version 8.18 (`pom.xml`), code state December 2026.
 > The component has no own libraries (`noJars`): the job must contain tJobInstanceStart, which brings them. Database setup and table structure are described in the [README](../README.md).
 
 ## How it works
@@ -52,7 +52,7 @@ Counter expressions must return a number; `null` is ignored. Example: `((Integer
 | `RETURN_MESSAGE` | String | Collected messages of all failed components. |
 | `INPUT_COUNTER` | Integer | Sum of the input counters. |
 | `OUTPUT_COUNTER` | Integer | Sum of the output counters. |
-| `UPDATE_COUNTER` | Integer | Intended as sum of the update counters. **Currently returns the input sum**; the table column `COUNT_UPDATED` is correct. |
+| `UPDATE_COUNTER` | Integer | Sum of the update counters. |
 | `REJECT_COUNTER` | Integer | Sum of the reject counters. |
 | `DELETE_COUNTER` | Integer | Sum of the delete counters. |
 | `TIME_RANGE_START` | Date | Time range start as written. |

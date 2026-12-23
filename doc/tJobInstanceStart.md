@@ -2,7 +2,7 @@
 
 Registers the start of a job run in the table `JOB_INSTANCE_STATUS` and provides information about the previous run of the same job.
 
-> **Applies to:** component version 8.14 (`pom.xml`), code state December 2026.
+> **Applies to:** component version 8.18 (`pom.xml`), code state December 2026.
 > The component works together with [tJobInstanceEnd](tJobInstanceEnd.md), which completes the entry at the end of the job. Database setup, the table structure and the overall concept are described in the [README](../README.md).
 
 ## Contents
@@ -107,12 +107,12 @@ If no run was found, the list is `"0"`, so the statement stays valid. Without pr
 
 | Setting | Parameter | Description |
 |---|---|---|
-| Schema | `SCHEMA_NAME` | Schema of the tables. Visible with *Use data source*. See [Schema of the tables](#schema-of-the-tables). |
+| Schema | `SCHEMA_NAME` | Schema of the tables. Takes precedence over the data source alias and the schema of the connection component, see [Schema of the tables](#schema-of-the-tables). |
 | Table for job instance status | `TABLE_NAME` | Default: `"JOB_INSTANCE_STATUS"`. Older installations used other names; set the name here. |
 | Table for job instance counters | `TABLE_NAME_COUNTER` | Default: `"JOB_INSTANCE_COUNTERS"`. Used by *Save named counters* in tJobInstanceEnd. |
 | Max message length | `MAX_MESSAGE_LENGTH` | Maximum length of `RETURN_MESSAGE`. Longer messages are shortened in the middle (`...`). Match it to the column size. Default: 1000. |
-| Generate Job-Instance-ID (No database sequence in use) | `USE_GENERATED_JID` | The component generates the ID itself from the current time in milliseconds (since 2000-01-01), a host index and a sequence within the millisecond. Unique within one JVM; see [Notes](#notes-and-limitations) for several hosts. Default: false. |
-| Host Index (0-255) | `HOST_INDEX` | Intended to make generated IDs unique across job servers. Visible with *Generate Job-Instance-ID*. **Currently without effect**, the index is always 0. |
+| Generate Job-Instance-ID (No database sequence in use) | `USE_GENERATED_JID` | The component generates the ID itself from the current time in milliseconds (since 2000-01-01), a host index and a sequence within the millisecond. Give every job server its own *Host Index*, see [Notes](#notes-and-limitations). Default: false. |
+| Host Index (0-255) | `HOST_INDEX` | Part of the generated ID that makes IDs unique across job servers (Java expression, e.g. `0` or a context variable of type `Integer`). Visible with *Generate Job-Instance-ID*. Values outside 0-255 fail the job. Default: 0. |
 | Job instance ID is auto increment | `IS_AUTO_INCREMENT` | The column `JOB_INSTANCE_ID` is an auto increment or identity column (e.g. MySQL, Exasol). The ID is read via generated keys. Visible without *Generate Job-Instance-ID*. Default: false. |
 | Sequence expression | `SEQUENCE_EXPRESSION` | SQL expression that returns the next ID. Visible without auto increment and generated ID. Default: `"nextval('dwh_manage.seq_job_instance_id')"`. |
 | Reduce resume logs | `REDUCE_RESUME_LOGS` | Replaces the Talend resume log utility by one that skips the log types `CHECKPOINT`, `NODE`, `JOB_STARTED` and `JOB_ENDED`. Default: true. |
@@ -216,5 +216,5 @@ An `If` trigger with the condition `((Boolean) globalMap.get("tJobInstanceStart_
 - **Prevented entry and tJobInstanceEnd:** if *Prevent creating a job-instance-status entry* has prevented the entry, tJobInstanceEnd (e.g. in `tPostjob`) finds no started instance and throws *"The tJobInstanceStart component was not initialized ..."*. Avoid running tJobInstanceEnd in this case.
 - **Close connection:** closing the connection in tJobInstanceStart only works if tJobInstanceEnd uses a separate connection or data source. Otherwise tJobInstanceEnd fails because its connection is closed.
 - **Long running jobs:** a database connection held for hours can be closed by the server or a firewall. Let tJobInstanceEnd use a separate connection or a data source.
-- **Generated IDs on several hosts:** generated IDs contain the time in milliseconds and a sequence starting at a random offset. Because the host index is currently always 0, IDs generated on several hosts at the same millisecond can collide. Prefer a database sequence when jobs run on several servers.
+- **Generated IDs on several hosts:** generated IDs contain the time in milliseconds, the host index and a sequence starting at a random offset. Jobs on different servers need different host indexes, otherwise IDs generated in the same millisecond can collide. Several JVMs on the same server with the same host index can collide as well; a database sequence avoids this completely.
 - **Job name:** previous runs, the singleton check and the cleanup by work item all select by `JOB_NAME`. Renaming a job (or changing *Job name*) starts a new history.

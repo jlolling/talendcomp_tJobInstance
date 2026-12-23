@@ -2,7 +2,7 @@
 
 Finds job runs in `JOB_INSTANCE_STATUS` that look as if they are still running (no end time) but whose process no longer exists, and closes these entries.
 
-> **Applies to:** component version 8.14 (`pom.xml`), code state December 2026.
+> **Applies to:** component version 8.18 (`pom.xml`), code state December 2026.
 > Database setup and table structure are described in the [README](../README.md).
 
 ## Why
@@ -30,7 +30,7 @@ Because only entries of the own host can be checked, the job with this component
 | Data source alias | `DATA_SOURCE_ALIAS` | Alias of the data source. Default: `"dwh_meta"`. |
 | Use the alias also as database/schema name | `USE_DATA_SOURCE_ALIAS_AS_DBNAME` | Use the alias as schema name, unless a schema is set in the advanced settings. Default: true. |
 | Connection | `CONNECTION` | Connection component pointing to the database with the tables. Visible without *Use data source*. |
-| Close connection | `CLOSE_CONNECTION` | Close the connection at the end. Visible only with *Use data source*, where the connection is always closed (returned to the pool). With a connection component the stored value (default true) applies, so the connection is closed. |
+| Close connection | `CLOSE_CONNECTION` | Close the connection at the end. Visible without *Use data source*; a connection from a data source is always closed (returned to the pool). Default: true. |
 | Schema | `SCHEMA` | Read-only schema of the output flow, see below. |
 | Delay of Job Start Time for Dead-Check in s | `DELAY_START_TIME_FOR_DEAD_CHECK` | Only entries started more than this number of seconds ago are checked. Avoids closing runs that have just been registered. Default: 0. |
 
