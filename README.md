@@ -111,4 +111,4 @@ Written by tJobInstanceEnd with *Save named counters*.
 
 The built components can be obtained in the [Releases section](https://github.com/jlolling/talendcomp_tJobInstance/releases). To build them yourself, run `mvn clean install`: the `install` phase assembles the components and copies them into the folder given by the property `custom_component_folder` in `~/.m2/settings.xml`. Register this folder in Talend Studio as user component folder (**Window → Preferences → Talend → Components**).
 
-The components need Java 17 (Talend 8 or Talaxie).
+The components need Java 17 (Talend 8 or [Talaxie](https://talaxie.github.io/) ([talaxie.deilink.fr](https://talaxie.deilink.fr))).
