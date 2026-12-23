@@ -1,9 +1,12 @@
 package de.cimt.talendcomp.jobinstance;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.file.Paths;
+
+import javax.xml.parsers.DocumentBuilderFactory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +16,10 @@ import org.junit.Test;
 
 import de.jlo.talendcomp.javajet.JetComponent;
 import de.jlo.talendcomp.javajet.JetTemplateException;
+import de.jlo.talendcomp.javajet.mock.FakeNode;
+
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
 /**
  * Translates and compiles all javajet templates (mock-talend-javajet) and generates
@@ -50,6 +57,37 @@ public class TestTemplates {
 			}
 		}
 		assertTrue(String.join("\n", errors), errors.isEmpty());
+	}
+
+	private static String getShowIf(String componentName, String paramName) throws Exception {
+		Element root = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+				.parse(Paths.get("src/main/components/" + componentName + "/" + componentName + "_java.xml").toFile())
+				.getDocumentElement();
+		NodeList params = root.getElementsByTagName("PARAMETER");
+		for (int i = 0; i < params.getLength(); i++) {
+			Element p = (Element) params.item(i);
+			if (paramName.equals(p.getAttribute("NAME"))) {
+				return p.getAttribute("SHOW_IF");
+			}
+		}
+		throw new IllegalArgumentException("Parameter " + paramName + " not found in " + componentName);
+	}
+
+	@Test
+	public void testStartSchemaNameUsedWithConnectionComponent() throws Exception {
+		JetComponent component = components.get("tJobInstanceStart");
+		FakeNode node = component.createNode("tJobInstanceStart_1");
+		node.setParam("USE_DATA_SOURCE", false);
+		node.setParam("CONNECTION", "tPostgresqlConnection_1");
+		node.setParam("SCHEMA_NAME", "\"dwh_manage\"");
+		String code = component.generate(JetComponent.BEGIN, node);
+		assertTrue(code, code.contains("tJobInstanceStart_1.setSchemaName(\"dwh_manage\");"));
+	}
+
+	@Test
+	public void testStartSchemaNameAlwaysVisible() throws Exception {
+		// the template uses SCHEMA_NAME with and without data source, so it must always be visible
+		assertEquals("", getShowIf("tJobInstanceStart", "SCHEMA_NAME"));
 	}
 
 }
