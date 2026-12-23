@@ -3,7 +3,7 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 Talend components tJobInstance* for the cimt batch job framework (job instance logging, live check, data range scanning).
-User-facing behaviour and parameters are described in `README.md` and the manuals in `doc/`.
+User-facing behaviour and parameters are described in `README.md` (overview, tables, database setup) and the Markdown manuals in `doc/` (`<ComponentName>.md` per component, `talend_job_design_topics.md` for job design best practices). Keep them in step when parameters change.
 
 ## Build
 
