@@ -29,7 +29,7 @@ public class JID {
 		sequenceValue = sequenceValue & mask8;
 		jid = currentMillisecond & mask47;
 		jid = jid << 16;
-		int hi = hostIndex;
+		int hi = hostIndex & 0xFF; // byte is signed, 128-255 must not become negative
 		hi = hi << 8;
 		jid = jid | hi;
 		jid = jid | sequenceValue;
