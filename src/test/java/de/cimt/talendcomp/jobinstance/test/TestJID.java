@@ -1,6 +1,7 @@
 package de.cimt.talendcomp.jobinstance.test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
@@ -90,6 +91,26 @@ public class TestJID {
 		}
 		System.out.println("Thread: " + Thread.currentThread().getName() + " END with lastId: " + lastId);
 	}
-	
-	    
+
+	@Test
+	public void testHighHostIndex() throws Exception {
+		JID jid = new JID();
+		jid.setHostIndex((byte) 200);
+		long id = jid.createJID();
+		assertTrue("id must be positive: " + JID.longToString(id), id > 0);
+		assertEquals(200, (id >> 8) & 0xFF);
+		assertEquals(jid.getCurrentMillisecond() - 946681200000L, jid.getTimePart(id));
+	}
+
+	@Test
+	public void testDifferentHostIndexesGiveDifferentIds() throws Exception {
+		JID jid1 = new JID();
+		JID jid2 = new JID();
+		jid1.setStartDate(1767225600000L);
+		jid2.setStartDate(1767225600000L);
+		jid1.setHostIndex((byte) 1);
+		jid2.setHostIndex((byte) 2);
+		assertFalse(jid1.createJID() == jid2.createJID());
+	}
+
 }
