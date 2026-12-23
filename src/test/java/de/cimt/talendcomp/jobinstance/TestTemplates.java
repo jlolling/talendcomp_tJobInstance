@@ -59,6 +59,37 @@ public class TestTemplates {
 		assertTrue(String.join("\n", errors), errors.isEmpty());
 	}
 
+	private static String getShowIf(String componentName, String paramName) throws Exception {
+		Element root = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+				.parse(Paths.get("src/main/components/" + componentName + "/" + componentName + "_java.xml").toFile())
+				.getDocumentElement();
+		NodeList params = root.getElementsByTagName("PARAMETER");
+		for (int i = 0; i < params.getLength(); i++) {
+			Element p = (Element) params.item(i);
+			if (paramName.equals(p.getAttribute("NAME"))) {
+				return p.getAttribute("SHOW_IF");
+			}
+		}
+		throw new IllegalArgumentException("Parameter " + paramName + " not found in " + componentName);
+	}
+
+	@Test
+	public void testStartSchemaNameUsedWithConnectionComponent() throws Exception {
+		JetComponent component = components.get("tJobInstanceStart");
+		FakeNode node = component.createNode("tJobInstanceStart_1");
+		node.setParam("USE_DATA_SOURCE", false);
+		node.setParam("CONNECTION", "tPostgresqlConnection_1");
+		node.setParam("SCHEMA_NAME", "\"dwh_manage\"");
+		String code = component.generate(JetComponent.BEGIN, node);
+		assertTrue(code, code.contains("tJobInstanceStart_1.setSchemaName(\"dwh_manage\");"));
+	}
+
+	@Test
+	public void testStartSchemaNameAlwaysVisible() throws Exception {
+		// the template uses SCHEMA_NAME with and without data source, so it must always be visible
+		assertEquals("", getShowIf("tJobInstanceStart", "SCHEMA_NAME"));
+	}
+
 	private String generateLiveCheckBegin(boolean useDataSource, boolean closeConnection) throws Exception {
 		JetComponent component = components.get("tJobInstanceLiveCheck");
 		FakeNode node = component.createNode("tJobInstanceLiveCheck_1");
@@ -79,18 +110,7 @@ public class TestTemplates {
 	@Test
 	public void testLiveCheckCloseConnectionVisibleWithConnectionComponent() throws Exception {
 		// CLOSE_CONNECTION only has an effect without data source, so it must be visible exactly then
-		Element root = DocumentBuilderFactory.newInstance().newDocumentBuilder()
-				.parse(Paths.get("src/main/components/tJobInstanceLiveCheck/tJobInstanceLiveCheck_java.xml").toFile())
-				.getDocumentElement();
-		NodeList params = root.getElementsByTagName("PARAMETER");
-		String showIf = null;
-		for (int i = 0; i < params.getLength(); i++) {
-			Element p = (Element) params.item(i);
-			if ("CLOSE_CONNECTION".equals(p.getAttribute("NAME"))) {
-				showIf = p.getAttribute("SHOW_IF");
-			}
-		}
-		assertEquals("(USE_DATA_SOURCE == 'false')", showIf);
+		assertEquals("(USE_DATA_SOURCE == 'false')", getShowIf("tJobInstanceLiveCheck", "CLOSE_CONNECTION"));
 	}
 
 	@Test
