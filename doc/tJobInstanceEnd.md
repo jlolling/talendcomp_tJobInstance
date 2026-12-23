@@ -2,13 +2,15 @@
 
 Completes the entry that [tJobInstanceStart](tJobInstanceStart.md) has written into `JOB_INSTANCE_STATUS`: end time, return code, error messages, counters, job result and the processed time and value range.
 
-> **Applies to:** component version 8.18 (`pom.xml`), code state December 2026.
+> **Applies to:** component version 8.19 (`pom.xml`), code state December 2026.
 > The component has no own libraries (`noJars`): the job must contain tJobInstanceStart, which brings them. Database setup and table structure are described in the [README](../README.md).
 
 ## How it works
 
 - Palette: **Management**. No data flow. Place it in `tPostjob`: then it also runs after errors and records them.
-- It takes the instance created by the chosen tJobInstanceStart. If that component has not created an entry (because it failed, or the singleton check prevented the entry), tJobInstanceEnd throws *"The tJobInstanceStart component was not initialized most likely because of problems with the related database connection."*
+- It takes the instance created by the chosen tJobInstanceStart.
+  - If the singleton check of tJobInstanceStart has prevented the entry (*Prevent creating a job-instance-status entry*), there is nothing to update: tJobInstanceEnd prints a note to `System.err` and does nothing else.
+  - If tJobInstanceStart has not created an entry for another reason (e.g. a database problem), tJobInstanceEnd throws *"The tJobInstanceStart component was not initialized most likely because of problems with the related database connection."*
 - Return code and message are collected from the `globalMap` at the end of the job:
   - If a `tDie` has set a `*_DIE_CODE` other than 0, this code is the return code and its message is part of the return message (except the message *"the end is near"*).
   - Every `*_ERROR_MESSAGE` in the `globalMap` is added to the return message as `<component>:<message>`. For `tRunJob` components the child return code and stack trace are added as well.

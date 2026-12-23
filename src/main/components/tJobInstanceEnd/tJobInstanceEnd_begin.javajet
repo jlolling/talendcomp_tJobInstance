@@ -171,6 +171,9 @@
 		globalMap.put("<%=cid%>_UPDATE_COUNTER", <%=cid%>.getCountUpdate());
 		globalMap.put("<%=cid%>_REJECT_COUNTER", <%=cid%>.getCountRejected());
 		globalMap.put("<%=cid%>_DELETE_COUNTER", <%=cid%>.getCountDeleted());
+	} else if (Boolean.TRUE.equals(globalMap.get("<%=startComp%>_ENTRY_PREVENTED"))) {
+		// the singleton check of the start component has prevented the entry: nothing to update
+		System.err.println("<%=cid%>: no job instance status entry to update, <%=startComp%> has not created one because another instance of the job is running.");
 	} else { // if (<%=cid%> == null) 
 		throw new Exception("The tJobInstanceStart component was not initialized most likely because of problems with the related database connection.");
 	}

@@ -331,7 +331,9 @@
 <%  } %>
     } else { // if (createEntry) ... we have to do this here to take care the connection will be closed
       <%=cid%>.closeConnection();
-    	System.err.println("Job: " + jobName + " does not creates a job instance status entry, because of job is already running!");
+      // tells tJobInstanceEnd that there is deliberately no entry to update
+      globalMap.put("<%=cid%>_ENTRY_PREVENTED", true);
+    	System.err.println("Job: " + jobName + " does not create a job instance status entry, because the job is already running!");
     } // if (createEntry) ... we have to do this here to take care the connection will be closed
 <%  if (reduceResumeLogs) { %>
 	// instantiate a new resume util which reduces resume logs

@@ -147,4 +147,27 @@ public class TestTemplates {
 		assertTrue(code, code.contains("globalMap.put(\"tJobInstanceEnd_1_UPDATE_COUNTER\", tJobInstanceEnd_1.getCountUpdate());"));
 	}
 
+	@Test
+	public void testStartMarksPreventedEntry() throws Exception {
+		JetComponent component = components.get("tJobInstanceStart");
+		FakeNode node = component.createNode("tJobInstanceStart_1");
+		node.setParam("SINGLETON_JOB_INSTANCE", true);
+		node.setParam("SINGLETON_JOB_INSTANCE_AVOID_JOB_STATUS", true);
+		String code = component.generate(JetComponent.BEGIN, node);
+		assertTrue(code, code.contains("globalMap.put(\"tJobInstanceStart_1_ENTRY_PREVENTED\", true);"));
+	}
+
+	@Test
+	public void testEndSkipsPreventedEntry() throws Exception {
+		JetComponent component = components.get("tJobInstanceEnd");
+		FakeNode node = component.createNode("tJobInstanceEnd_1");
+		node.setParam("JOB_START_COMP", "tJobInstanceStart_1");
+		String code = component.generate(JetComponent.BEGIN, node);
+		int posSkip = code.indexOf("Boolean.TRUE.equals(globalMap.get(\"tJobInstanceStart_1_ENTRY_PREVENTED\"))");
+		int posThrow = code.indexOf("The tJobInstanceStart component was not initialized");
+		assertTrue(code, posSkip > 0);
+		// the error for a failed start component must remain
+		assertTrue(code, posThrow > posSkip);
+	}
+
 }
