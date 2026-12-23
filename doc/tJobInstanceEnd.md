@@ -2,7 +2,7 @@
 
 Completes the entry that [tJobInstanceStart](tJobInstanceStart.md) has written into `JOB_INSTANCE_STATUS`: end time, return code, error messages, counters, job result and the processed time and value range.
 
-> **Applies to:** component version 8.19 (`pom.xml`), code state December 2026.
+> **Applies to:** component version 8.20 (`pom.xml`), code state December 2026.
 > The component has no own libraries (`noJars`): the job must contain tJobInstanceStart, which brings them. Database setup and table structure are described in the [README](../README.md).
 
 ## How it works
@@ -18,6 +18,7 @@ Completes the entry that [tJobInstanceStart](tJobInstanceStart.md) has written i
   - With *Check if all components finished successfully*, a run with return code 0 gets return code 1 and the message *"Error in component ..."* if any component did not finish successfully.
 - The collected return code also becomes the exit code of the job.
 - The `UPDATE` sets `JOB_ENDED_AT` to the current time and writes all values. With *Save named counters* the named counters are written into `JOB_INSTANCE_COUNTERS` (counters written before for the same job instance are replaced).
+- With *Print counters to stdout* the counters are also printed to the console, before the update. Then they appear in the log of the job run, e.g. in the TAC under *Display last execution details*.
 - All statements run in auto commit mode.
 
 ## Basic settings
@@ -33,6 +34,7 @@ Completes the entry that [tJobInstanceStart](tJobInstanceStart.md) has written i
 | Time range start / end | `TIME_RANGE_START`, `TIME_RANGE_END` | Time range the job has processed (`Date` or milliseconds as `Long`). The end can be the starting point of the next run. Empty values keep the values of tJobInstanceStart or of [tJobDataRangeScanner](tJobDataRangeScanner.md). |
 | Value range start / end | `VALUE_RANGE_START`, `VALUE_RANGE_END` | Value range the job has processed (any type, stored as text). Empty values keep the current values. |
 | Save named counters | `SAVE_NAMED_COUNTERS` | Write every counter with a name additionally into `JOB_INSTANCE_COUNTERS` (`COUNTER_NAME`, `COUNTER_TYPE` = `input`, `output`, `update`, `reject` or `delete`, `COUNTER_VALUE`). Counters with the same name and type are summed. Default: false. |
+| Print counters to stdout | `PRINT_COUNTERS` | Print the total counters and every named counter to `stdout` (see the example below). Works without *Save named counters*: the named counters are then only printed, not written into the table. Default: false. |
 | Delete previous job instances by work item | `CLEANUP_BY_WORKITEM` | After a successful run, delete earlier finished and successful entries of the same job name with the same work item. Use it if `JOB_INSTANCE_STATUS` should show the current state per work item and a new run replaces the data of the previous one. "Successful" means a return code in the *OK Result Codes* of tJobInstanceStart (default 0). Only applies if the current run has return code 0 and a work item. Default: false. |
 | Close connection | `CLOSE_CONNECTION` | Close the connection(s) after the update: the connection of tJobInstanceStart and, if used, the separate connection. Default: true. |
 | Check if all components finished successfully | `CHECK_ALL_COMPONENTS_FINISHED` | See above. Detects errors that neither a `tDie` nor an error message reports. Default: true. |
@@ -43,6 +45,22 @@ Completes the entry that [tJobInstanceStart](tJobInstanceStart.md) has written i
 | Delete counters | `DELETES` | Same for `COUNT_DELETED`. |
 
 Counter expressions must return a number; `null` is ignored. Example: `((Integer) globalMap.get("tDBOutput_1_NB_LINE_INSERTED"))`. If a job has several outputs, give the counters names and enable *Save named counters* to keep the individual values.
+
+Output of *Print counters to stdout*, with the named input counters `customers` and `orders` and a named reject counter `orders`:
+
+```
+tJobInstanceEnd_1: Counters of job instance 4711 (job: load_orders):
+  input: 95
+  output: 90
+  update: 0
+  reject: 10
+  delete: 0
+  input [customers]: 60
+  input [orders]: 35
+  reject [orders]: 10
+```
+
+The first five lines are the totals written into `JOB_INSTANCE_STATUS`, then follow the named counters in the order of the tables in the settings.
 
 ![tJobInstanceEnd with a separate connection in tPostjob](tJobInstanceEnd_with_conn.png)
 

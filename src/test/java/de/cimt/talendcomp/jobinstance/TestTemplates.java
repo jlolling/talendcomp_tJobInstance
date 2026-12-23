@@ -187,4 +187,49 @@ public class TestTemplates {
 		}
 	}
 
+	private FakeNode createEndNodeWithNamedCounter(JetComponent component) throws Exception {
+		FakeNode node = component.createNode("tJobInstanceEnd_1");
+		node.setParam("JOB_START_COMP", "tJobInstanceStart_1");
+		Map<String, String> row = new LinkedHashMap<>();
+		row.put("INPUT_COUNTER", "((Integer) globalMap.get(\"tDBInput_1_NB_LINE\"))");
+		row.put("ADD", "true");
+		row.put("COUNTER_NAME", "\"customers\"");
+		node.addTableRow("INPUTS", row);
+		return node;
+	}
+
+	@Test
+	public void testEndPrintsCounters() throws Exception {
+		JetComponent component = components.get("tJobInstanceEnd");
+		FakeNode node = createEndNodeWithNamedCounter(component);
+		node.setParam("PRINT_COUNTERS", true);
+		String code = component.generate(JetComponent.BEGIN, node);
+		assertTrue(code, code.contains("System.out.println(\"tJobInstanceEnd_1: \" + tJobInstanceEnd_1.getCountersAsText());"));
+		// the names are needed for the output, but the counters must not be written into the table
+		assertTrue(code, code.contains("tJobInstanceEnd_1.addCountInput(((Integer) globalMap.get(\"tDBInput_1_NB_LINE\")), \"customers\");"));
+		assertTrue(code, code.contains("tJobInstanceEnd_1.setSaveNamedCounters(false);"));
+	}
+
+	@Test
+	public void testEndPrintsAndSavesCounters() throws Exception {
+		JetComponent component = components.get("tJobInstanceEnd");
+		FakeNode node = createEndNodeWithNamedCounter(component);
+		node.setParam("PRINT_COUNTERS", true);
+		node.setParam("SAVE_NAMED_COUNTERS", true);
+		String code = component.generate(JetComponent.BEGIN, node);
+		assertTrue(code, code.contains("getCountersAsText()"));
+		assertFalse(code, code.contains("setSaveNamedCounters"));
+	}
+
+	@Test
+	public void testEndDoesNotPrintCountersByDefault() throws Exception {
+		JetComponent component = components.get("tJobInstanceEnd");
+		FakeNode node = createEndNodeWithNamedCounter(component);
+		String code = component.generate(JetComponent.BEGIN, node);
+		assertFalse(code, code.contains("getCountersAsText()"));
+		assertFalse(code, code.contains("setSaveNamedCounters"));
+		// without saving and printing the name is not used
+		assertTrue(code, code.contains("tJobInstanceEnd_1.addCountInput(((Integer) globalMap.get(\"tDBInput_1_NB_LINE\")), null);"));
+	}
+
 }

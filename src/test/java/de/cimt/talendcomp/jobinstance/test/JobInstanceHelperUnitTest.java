@@ -17,6 +17,7 @@ import org.junit.Test;
 
 import de.cimt.talendcomp.jobinstance.manage.JobExit;
 import de.cimt.talendcomp.jobinstance.manage.JobInfo;
+import de.cimt.talendcomp.jobinstance.manage.JobInstanceCounterHelper;
 import de.cimt.talendcomp.jobinstance.manage.JobInstanceHelper;
 
 /**
@@ -270,6 +271,39 @@ public class JobInstanceHelperUnitTest {
 		assertEquals(7, h.getCountUpdate());
 		assertEquals(2, h.getCountRejected());
 		assertEquals(4, h.getCountDeleted());
+	}
+
+	@Test
+	public void testCountersAsText() {
+		JobInstanceHelper h = new JobInstanceHelper();
+		h.setJobName("junit_print_counters");
+		h.addCountInput(60, "customers");
+		h.addCountInput(40, "orders");
+		h.addCountOutput(90, null);
+		h.addCountReject(10, "orders");
+		h.subCountInput(5, "orders");
+		String text = h.getCountersAsText();
+		String expected = "Counters of job instance 0 (job: junit_print_counters):\n"
+				+ "  input: 95\n"
+				+ "  output: 90\n"
+				+ "  update: 0\n"
+				+ "  reject: 10\n"
+				+ "  delete: 0\n"
+				+ "  input [customers]: 60\n"
+				+ "  input [orders]: 35\n"
+				+ "  reject [orders]: 10";
+		assertEquals(expected, text);
+	}
+
+	@Test
+	public void testPrintOnlyCountersAreNotWritten() throws Exception {
+		JobInstanceCounterHelper ch = new JobInstanceCounterHelper();
+		ch.addToCounter("customers", 60, "input");
+		ch.setSaveCounters(false);
+		// no connection: any attempt to write would fail
+		ch.writeCounters();
+		assertEquals(1, ch.getCounterLines().size());
+		assertEquals("input [customers]: 60", ch.getCounterLines().get(0));
 	}
 
 }

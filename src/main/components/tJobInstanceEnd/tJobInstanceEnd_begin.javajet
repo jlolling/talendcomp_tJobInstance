@@ -18,6 +18,9 @@
     boolean useSeparateConn = "true".equals(ElementParameterParser.getValue(node, "__USE_SEPARATE_CONNECTION__"));
     String startComp = ElementParameterParser.getValue(node, "__JOB_START_COMP__");
     boolean saveNamedCounters = "true".equals(ElementParameterParser.getValue(node, "__SAVE_NAMED_COUNTERS__"));
+    boolean printCounters = "true".equals(ElementParameterParser.getValue(node, "__PRINT_COUNTERS__"));
+    // the counter names are needed to save and to print the named counters
+    boolean useCounterNames = saveNamedCounters || printCounters;
     String jobResult = ElementParameterParser.getValue(node, "__JOB_RESULT__");
     @SuppressWarnings("unchecked")
     List<Map<String, String>> inputCounterList = (List<Map<String,String>>) ElementParameterParser.getObjectValue(node, "__INPUTS__");
@@ -72,6 +75,10 @@
 <%  if (valueRangeEnd != null && valueRangeEnd.trim().isEmpty() == false) { %>
 	<%=cid%>.setValueRangeEnd(<%=valueRangeEnd%>);
 <%  } %>
+<%  if (printCounters && saveNamedCounters == false) { %>
+		// the named counters are only printed, not written into the counter table
+		<%=cid%>.setSaveNamedCounters(false);
+<%  } %>
 		globalMap.put("<%=cid%>_STRING_VALUE_RANGE_START", <%=cid%>.getValueRangeStart());
 		globalMap.put("<%=cid%>_STRING_VALUE_RANGE_END", <%=cid%>.getValueRangeEnd());
 		globalMap.put("<%=cid%>_TIME_RANGE_START", <%=cid%>.getTimeRangeStart());
@@ -82,7 +89,7 @@
 		    String counterCode = entry.get("INPUT_COUNTER");
 		    boolean add = "true".equals(entry.get("ADD"));
 		    String name = entry.get("COUNTER_NAME");
-		    if (saveNamedCounters == false || name == null || name.trim().isEmpty()) {
+		    if (useCounterNames == false || name == null || name.trim().isEmpty()) {
 			    name = "null";
 		    }
 		    if (counterCode != null && counterCode.trim().isEmpty() == false) {
@@ -100,7 +107,7 @@
 			String counterCode = entry.get("OUTPUT_COUNTER");
 			boolean add = "true".equals(entry.get("ADD"));
 			String name = entry.get("COUNTER_NAME");
-			if (saveNamedCounters == false || name == null || name.trim().isEmpty()) {
+			if (useCounterNames == false || name == null || name.trim().isEmpty()) {
 				name = "null";
 			}
 			if (counterCode != null && counterCode.trim().isEmpty() == false) {
@@ -118,7 +125,7 @@
 			String counterCode = entry.get("UPDATE_COUNTER");
 			boolean add = "true".equals(entry.get("ADD"));
 			String name = entry.get("COUNTER_NAME");
-			if (saveNamedCounters == false || name == null || name.trim().isEmpty()) {
+			if (useCounterNames == false || name == null || name.trim().isEmpty()) {
 				name = "null";
 			}
 			if (counterCode != null && counterCode.trim().isEmpty() == false) {
@@ -136,7 +143,7 @@
 			String counterCode = entry.get("REJECT_COUNTER");
 			boolean add = "true".equals(entry.get("ADD"));
 			String name = entry.get("COUNTER_NAME");
-			if (saveNamedCounters == false || name == null || name.trim().isEmpty()) {
+			if (useCounterNames == false || name == null || name.trim().isEmpty()) {
 				name = "null";
 			}
 			if (counterCode != null && counterCode.trim().isEmpty() == false) {
@@ -154,7 +161,7 @@
 			String counterCode = entry.get("DELETE_COUNTER");
 			boolean add = "true".equals(entry.get("ADD"));
 			String name = entry.get("COUNTER_NAME");
-			if (saveNamedCounters == false || name == null || name.trim().isEmpty()) {
+			if (useCounterNames == false || name == null || name.trim().isEmpty()) {
 				name = "null";
 			}
 			if (counterCode != null && counterCode.trim().isEmpty() == false) {
@@ -171,6 +178,9 @@
 		globalMap.put("<%=cid%>_UPDATE_COUNTER", <%=cid%>.getCountUpdate());
 		globalMap.put("<%=cid%>_REJECT_COUNTER", <%=cid%>.getCountRejected());
 		globalMap.put("<%=cid%>_DELETE_COUNTER", <%=cid%>.getCountDeleted());
+<%  if (printCounters) { %>
+		System.out.println("<%=cid%>: " + <%=cid%>.getCountersAsText());
+<%  } %>
 	} else if (Boolean.TRUE.equals(globalMap.get("<%=startComp%>_ENTRY_PREVENTED"))) {
 		// the singleton check of the start component has prevented the entry: nothing to update
 		System.err.println("<%=cid%>: no job instance status entry to update, <%=startComp%> has not created one because another instance of the job is running.");
