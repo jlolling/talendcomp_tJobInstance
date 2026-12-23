@@ -2,7 +2,7 @@
 
 Scans a data flow for the minimum and maximum of selected columns and stores them as time range or value range of the current job run.
 
-> **Applies to:** component version 8.18 (`pom.xml`), code state December 2026.
+> **Applies to:** component version 8.19 (`pom.xml`), code state December 2026.
 > The component has no own libraries (`noJars`): the job must contain [tJobInstanceStart](tJobInstanceStart.md), which brings them.
 
 ## How it works

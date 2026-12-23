@@ -2,7 +2,7 @@
 
 Registers the start of a job run in the table `JOB_INSTANCE_STATUS` and provides information about the previous run of the same job.
 
-> **Applies to:** component version 8.18 (`pom.xml`), code state December 2026.
+> **Applies to:** component version 8.19 (`pom.xml`), code state December 2026.
 > The component works together with [tJobInstanceEnd](tJobInstanceEnd.md), which completes the entry at the end of the job. Database setup, the table structure and the overall concept are described in the [README](../README.md).
 
 ## Contents
@@ -69,7 +69,7 @@ Result:
 - `JOB_RUNS_ALONE` is `true` if no other run was found, otherwise `false`. It is only set if the check was performed.
 - If another run was found, `ALREADY_RUNNING_JOB_*` describe it, `ERROR_MESSAGE` contains a message, and the same message is printed to `System.err`.
 - The component does **not** stop the job. Use an `If` trigger on `JOB_RUNS_ALONE` to start the actual work, or a `tDie` for the opposite case (see [scenario 4](#scenario-4-singleton-check)).
-- With *Prevent creating ... entry*, no entry is created and no previous run data are read when another run was found. The connection is closed and a message is printed to `System.err`.
+- With *Prevent creating ... entry*, no entry is created and no previous run data are read when another run was found. The connection is closed and a message is printed to `System.err`. tJobInstanceEnd then skips its update, so it can stay in `tPostjob`.
 
 The check relies on `JOB_ENDED_AT` being written. A run that was killed never gets an end time and blocks all later runs. Run [tJobInstanceLiveCheck](tJobInstanceLiveCheck.md) regularly on every job server if you use this check.
 
@@ -213,7 +213,6 @@ An `If` trigger with the condition `((Boolean) globalMap.get("tJobInstanceStart_
 
 ## Notes and limitations
 
-- **Prevented entry and tJobInstanceEnd:** if *Prevent creating a job-instance-status entry* has prevented the entry, tJobInstanceEnd (e.g. in `tPostjob`) finds no started instance and throws *"The tJobInstanceStart component was not initialized ..."*. Avoid running tJobInstanceEnd in this case.
 - **Close connection:** closing the connection in tJobInstanceStart only works if tJobInstanceEnd uses a separate connection or data source. Otherwise tJobInstanceEnd fails because its connection is closed.
 - **Long running jobs:** a database connection held for hours can be closed by the server or a firewall. Let tJobInstanceEnd use a separate connection or a data source.
 - **Generated IDs on several hosts:** generated IDs contain the time in milliseconds, the host index and a sequence starting at a random offset. Jobs on different servers need different host indexes, otherwise IDs generated in the same millisecond can collide. Several JVMs on the same server with the same host index can collide as well; a database sequence avoids this completely.
