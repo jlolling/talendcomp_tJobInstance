@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -168,6 +169,22 @@ public class TestTemplates {
 		assertTrue(code, posSkip > 0);
 		// the error for a failed start component must remain
 		assertTrue(code, posThrow > posSkip);
+	}
+
+	@Test
+	public void testDocumentationUrlPointsToComponentDoc() throws Exception {
+		String base = "https://github.com/jlolling/talendcomp_tJobInstance/blob/master/";
+		for (String componentName : components.keySet()) {
+			Element root = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+					.parse(Paths.get("src/main/components/" + componentName + "/" + componentName + "_java.xml").toFile())
+					.getDocumentElement();
+			NodeList urls = root.getElementsByTagName("URL");
+			assertEquals(componentName + ": exactly one DOCUMENTATION/URL expected", 1, urls.getLength());
+			String url = urls.item(0).getTextContent().trim();
+			String docPath = "doc/" + componentName + ".md";
+			assertEquals(componentName, base + docPath, url);
+			assertTrue(componentName + ": " + docPath + " does not exist", Files.exists(Paths.get(docPath)));
+		}
 	}
 
 }
