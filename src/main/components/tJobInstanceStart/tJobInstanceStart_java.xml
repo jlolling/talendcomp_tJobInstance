@@ -8,7 +8,7 @@
     <FAMILY>Management</FAMILY> 
   </FAMILIES>  
   <DOCUMENTATION> 
-    <URL>https://github.com/jlolling/talendcomp_tJobInstance</URL> 
+    <URL>https://github.com/jlolling/talendcomp_tJobInstance/blob/master/doc/tJobInstanceStart.md</URL> 
   </DOCUMENTATION>  
   <CONNECTORS> 
     <CONNECTOR CTYPE="FLOW" MAX_INPUT="0" MAX_OUTPUT="0"/>  
@@ -154,9 +154,6 @@
     <PARAMETER FIELD="CHECK" NAME="ACTIVATE_JMX" NUM_ROW="80"> 
       <DEFAULT>false</DEFAULT> 
     </PARAMETER>  
-    <PARAMETER NAME="RELEASE_LABEL_20230129" FIELD="LABEL" COLOR="0;0;0" NUM_ROW="900">
-      <DEFAULT>Release: 8.6 build at: 20230129</DEFAULT>
-    </PARAMETER>
   </ADVANCED_PARAMETERS>  
   <CODEGENERATION> 
     <IMPORTS> 
