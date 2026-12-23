@@ -2,7 +2,7 @@
 
 Finds job runs in `JOB_INSTANCE_STATUS` that look as if they are still running (no end time) but whose process no longer exists, and closes these entries.
 
-> **Applies to:** component version 8.19 (`pom.xml`), code state December 2026.
+> **Applies to:** component version 8.20 (`pom.xml`), code state December 2026.
 > Database setup and table structure are described in the [README](../README.md).
 
 ## Why

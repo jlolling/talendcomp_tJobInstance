@@ -18,7 +18,9 @@ package de.cimt.talendcomp.jobinstance.manage;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public class JobInstanceCounterHelper {
@@ -26,7 +28,8 @@ public class JobInstanceCounterHelper {
 	private long jobInstanceId = 0;
 	private Connection connection;
 	private String schemaName = null;
-	private Map<String, Integer> counters = new HashMap<String, Integer>();
+	private Map<String, Integer> counters = new LinkedHashMap<String, Integer>(); // keeps the order the counters were added
+	private boolean saveCounters = true;
 	public static final String JOB_INSTANCE_COUNTERS = "JOB_INSTANCE_COUNTERS";
 	private static final String COUNTER_NAME = "COUNTER_NAME";
 	private static final String COUNTER_TYPE = "COUNTER_TYPE";
@@ -107,8 +110,28 @@ public class JobInstanceCounterHelper {
 		}
 	}
 
+	/**
+	 * @param saveCounters false: writeCounters() does not write the counters (they are only collected, e.g. to print them)
+	 */
+	public void setSaveCounters(boolean saveCounters) {
+		this.saveCounters = saveCounters;
+	}
+
+	/**
+	 * @return the named counters as "type [name]: value" in the order they were added first
+	 */
+	public List<String> getCounterLines() {
+		List<String> lines = new ArrayList<String>();
+		for (Map.Entry<String, Integer> entry : counters.entrySet()) {
+			if (entry.getValue() != null) {
+				lines.add(getCounterValueType(entry.getKey()) + " [" + getCounterValueKey(entry.getKey()) + "]: " + entry.getValue());
+			}
+		}
+		return lines;
+	}
+
 	public void writeCounters() throws Exception {
-		if (counters.isEmpty() == false) {
+		if (saveCounters && counters.isEmpty() == false) {
 			StringBuilder sb = new StringBuilder();
 			sb.append("insert into ");
 			sb.append(getTable());

@@ -955,6 +955,37 @@ public class JobInstanceHelper {
 		return currentJobInfo.getCountOutput();
 	}
 
+	/**
+	 * @param save false: the named counters are only collected (e.g. to print them), not written into the counter table
+	 */
+	public void setSaveNamedCounters(boolean save) {
+		ch.setSaveCounters(save);
+	}
+
+	/**
+	 * @return the total counters and the named counters as text, one counter per line
+	 */
+	public String getCountersAsText() {
+		StringBuilder sb = new StringBuilder();
+		sb.append("Counters of job instance ");
+		sb.append(getJobInstanceId());
+		if (isNotEmpty(getJobName())) {
+			sb.append(" (job: ");
+			sb.append(getJobName());
+			sb.append(")");
+		}
+		sb.append(":");
+		sb.append("\n  input: ").append(getCountInput());
+		sb.append("\n  output: ").append(getCountOutput());
+		sb.append("\n  update: ").append(getCountUpdate());
+		sb.append("\n  reject: ").append(getCountRejected());
+		sb.append("\n  delete: ").append(getCountDeleted());
+		for (String line : ch.getCounterLines()) {
+			sb.append("\n  ").append(line);
+		}
+		return sb.toString();
+	}
+
 	public void addCountOutput(Number out, String name) {
 		currentJobInfo.addCountOutput(out);
 		if (isNotEmpty(name)) {

@@ -2,7 +2,7 @@
 
 Registers the start of a job run in the table `JOB_INSTANCE_STATUS` and provides information about the previous run of the same job.
 
-> **Applies to:** component version 8.19 (`pom.xml`), code state December 2026.
+> **Applies to:** component version 8.20 (`pom.xml`), code state December 2026.
 > The component works together with [tJobInstanceEnd](tJobInstanceEnd.md), which completes the entry at the end of the job. Database setup, the table structure and the overall concept are described in the [README](../README.md).
 
 ## Contents
