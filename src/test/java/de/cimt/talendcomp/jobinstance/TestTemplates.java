@@ -1,6 +1,7 @@
 package de.cimt.talendcomp.jobinstance;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.file.Paths;
@@ -52,6 +53,26 @@ public class TestTemplates {
 			}
 		}
 		assertTrue(String.join("\n", errors), errors.isEmpty());
+	}
+
+	@Test
+	public void testStartSetsHostIndexForGeneratedJID() throws Exception {
+		JetComponent component = components.get("tJobInstanceStart");
+		FakeNode node = component.createNode("tJobInstanceStart_1");
+		node.setParam("USE_GENERATED_JID", true);
+		node.setParam("HOST_INDEX", "5");
+		String code = component.generate(JetComponent.BEGIN, node);
+		assertTrue(code, code.contains("tJobInstanceStart_1.setHostIndex(5);"));
+	}
+
+	@Test
+	public void testStartIgnoresHiddenHostIndex() throws Exception {
+		JetComponent component = components.get("tJobInstanceStart");
+		FakeNode node = component.createNode("tJobInstanceStart_1");
+		node.setParam("USE_GENERATED_JID", false);
+		node.setParam("HOST_INDEX", "5");
+		String code = component.generate(JetComponent.BEGIN, node);
+		assertFalse(code, code.contains("setHostIndex"));
 	}
 
 	@Test
